@@ -736,7 +736,7 @@ def aggregate_events(
     }
 
 
-def query_events(
+def iter_matched_events(
     all_events: list[tuple],
     all_ts: list[float],
     preset: str,
@@ -749,7 +749,7 @@ def query_events(
     session_filter: str | None = None,
     merge_wt: bool = True,
 ) -> list[tuple]:
-    """O(log N) range slice on pre-sorted events, returning newest-first matches."""
+    """O(log N) range slice on pre-sorted raw event tuples, returning newest-first matches."""
     if date_str:
         start_dt, end_dt, _ = resolve_range("custom", date_str, date_str)
     else:
@@ -769,7 +769,8 @@ def query_events(
 
     matched: list[tuple] = []
     for idx in range(hi - 1, lo - 1, -1):
-        ts, agent, model, sid, wdir, in_unc, c_read, out_t, is_est = all_events[idx]
+        ev = all_events[idx]
+        ts, agent, model, sid, wdir, in_unc, c_read, out_t, is_est = ev
         if a_kw and agent != a_kw:
             continue
         full_sid = f"{agent}:{sid}"
@@ -778,9 +779,9 @@ def query_events(
         if not matches_project(wdir, p_kw, p_exact, merge_wt, home_str):
             continue
 
-        a_lbl = AGENT_LABELS.get(agent, agent)
-        wdisp = wdir.replace(home_str, "~")
         if q_kw:
+            a_lbl = AGENT_LABELS.get(agent, agent)
+            wdisp = wdir.replace(home_str, "~")
             day_s = day_of(ts)
             if (
                 q_kw not in day_s
@@ -790,6 +791,41 @@ def query_events(
                 and q_kw not in sid.lower()
             ):
                 continue
-        matched.append((ts, a_lbl, model, wdisp, in_unc, c_read, out_t, in_unc + c_read + out_t, is_est))
+        matched.append(ev)
 
     return matched
+
+
+def query_events(
+    all_events: list[tuple],
+    all_ts: list[float],
+    preset: str,
+    start_str: str | None,
+    end_str: str | None,
+    project_filter: str | None,
+    agent_filter: str | None,
+    date_str: str | None = None,
+    query_str: str | None = None,
+    session_filter: str | None = None,
+    merge_wt: bool = True,
+) -> list[tuple]:
+    """O(log N) range slice on pre-sorted events, returning formatted newest-first rows."""
+    home_str = str(HOME)
+    raw = iter_matched_events(
+        all_events, all_ts, preset, start_str, end_str,
+        project_filter, agent_filter, date_str, query_str, session_filter, merge_wt,
+    )
+    return [
+        (
+            ts,
+            AGENT_LABELS.get(agent, agent),
+            model,
+            wdir.replace(home_str, "~"),
+            in_unc,
+            c_read,
+            out_t,
+            in_unc + c_read + out_t,
+            is_est,
+        )
+        for ts, agent, model, sid, wdir, in_unc, c_read, out_t, is_est in raw
+    ]

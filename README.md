@@ -10,6 +10,7 @@
 - **SQLite Event Index (`index.sqlite`)**: Incremental file/DB syncing stores normalized events in a lightweight SQLite index instead of re-parsing full JSONL histories on startup.
 - **Pluggable Adapter Architecture**: Clean `src/agent_usage/adapters/` registry supporting **9 local sources** out of the box.
 - **Auto-Detected Local Agents**: Only displays agents actually present on your machine (and automatically switches the top filter into a compact dropdown when `> 4` agents are detected so the navigation bar never overflows).
+- **AI-Native (Zero-Dependency MCP + Agent Skill)**: Built-in stdio MCP Server (`agent-usage --mcp`), ready-to-paste `--mcp-config`, standard [`SKILL.md`](SKILL.md), and [`llms.txt`](llms.txt) so Claude Code, Codex, Cursor, Antigravity, OpenClaw, and Hermes can install and query your usage directly.
 - **100% Local & Private**: Reads local session logs and SQLite stores on `127.0.0.1`; prompts, code, and usage stay on your machine (network is only touched if you explicitly run `--update-pricing`).
 - **Actionable Insights**:
   - **5-Hour Rolling Window & Self-Calibrated P90 Burn Monitor**: Track active window tokens, reset countdown, and 15-minute burn pace
@@ -35,6 +36,18 @@
 | **CC-Switch API Proxy** | `~/.cc-switch/cc-switch.db` (`data_source = 'proxy'`, deduped against native logs) | Measured |
 
 ## Quick Start
+
+### AI-Native Quick Start — Let your AI Agent handle everything
+Paste this prompt into **Claude Code**, **Codex**, **Cursor**, **Antigravity**, **OpenClaw**, or **Hermes**:
+
+```text
+Install agent-usage from https://github.com/jinjunlee/agent-usage (read SKILL.md), connect its MCP server (`agent-usage --mcp`), and tell me my token usage and most expensive sessions this month.
+```
+
+Or install the skill directly into supported coding agents:
+```bash
+npx skills add jinjunlee/agent-usage
+```
 
 ### One-line install (Mac / Linux — only Python `>= 3.9` required)
 No `uv`, `pipx`, `pip`, or PyPI access required:
@@ -68,11 +81,13 @@ sh install.sh --local && ~/.local/bin/agent-usage
 
 ```bash
 agent-usage                    # Start Web Dashboard at http://127.0.0.1:8765
+agent-usage --mcp              # Start zero-dependency stdio MCP server
+agent-usage --mcp-config       # Print copyable MCP config for Claude / Codex / Cursor / Antigravity
 agent-usage --summary          # Terminal summary (this month, incl. 5h window & ROI)
 agent-usage --summary --json   # Machine-readable JSON output
 agent-usage --statusline       # Compact 1-line summary (e.g. ⚡ 1.44B · ~$437.65)
 agent-usage --update-pricing   # Refresh local pricing cache from LiteLLM public registry
-agent-usage --diag --rebuild   # Rebuild SQLite index cache and inspect detected sources
+agent-usage --diag --rebuild   # Rebuild SQLite index cache and inspect detected sources (--json supported)
 agent-usage --daemon           # Run in background (POSIX)
 agent-usage --status           # Check background daemon
 agent-usage --stop             # Stop background daemon
@@ -111,6 +126,22 @@ python3 -m unittest discover -s tests -v
 ## 中文说明
 
 纯 Python 标准库（`>= 3.9`）构建的本地 AI Coding Agent 统一用量看板与 CLI，无需任何第三方依赖、默认完全离线运行。
+
+### AI-Native 用法：直接丢给你的 AI 编程助手（内置零依赖 MCP + Skill）
+
+不想手动折腾终端，直接把下面这句话发给 **Claude Code / Codex / Cursor / Antigravity / OpenClaw / Hermes**：
+
+```text
+安装 https://github.com/jinjunlee/agent-usage（按仓库里的 SKILL.md），接好 MCP 服务（agent-usage --mcp），然后告诉我这个月花了多少 token、哪几个会话最烧钱。
+```
+
+或者手动一条命令导出当前机器的 MCP 接入配置：
+
+```bash
+agent-usage --mcp-config
+```
+
+内置 MCP Tools：`get_usage_summary`、`diagnose_costs`（长上下文膨胀/低缓存命中率/P90预警）、`query_usage_turns`、`manage_usage_config`、`render_usage_card_svg`。
 
 ### 快速安装（推荐，无需预先安装 `uv` / `pipx`）
 

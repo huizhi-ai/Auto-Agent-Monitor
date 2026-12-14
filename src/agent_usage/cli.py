@@ -16,13 +16,17 @@ from .config import (
     AGENT_LABELS,
     AGENT_ORDER,
     CACHE_DIR,
+    CONFIG_FILE,
     DEVIN_DB,
+    INDEX_DB,
     LOG_FILE,
     PID_FILE,
+    PRICING_CACHE_FILE,
     fmt_kmb,
     load_config,
     update_pricing_from_litellm,
 )
+from .mcp import build_mcp_client_configs, serve_mcp_stdio
 from .parsers import load_all_events_cached
 from .server import launch_web_dashboard
 
@@ -128,8 +132,10 @@ def main(argv: list[str] | None = None):
     parser.add_argument("-a", "--agent", choices=AGENT_ORDER, help="Filter by agent")
     parser.add_argument("-w", "--web", action="store_true", help="Launch Web Dashboard (default action)")
     parser.add_argument("--summary", action="store_true", help="Print usage summary in terminal")
-    parser.add_argument("--json", action="store_true", help="Output summary as JSON (usable standalone or with --summary)")
+    parser.add_argument("--json", action="store_true", help="Output summary/diagnostics/mcp-config as JSON")
     parser.add_argument("--statusline", action="store_true", help="Print compact 1-line summary for shell/agent statuslines")
+    parser.add_argument("--mcp", action="store_true", help="Run zero-dependency MCP server over stdio")
+    parser.add_argument("--mcp-config", action="store_true", help="Print ready-to-use MCP configuration for AI coding agents")
     parser.add_argument("--diag", action="store_true", help="Show detected agents, turn counts, and load timing")
     parser.add_argument("--rebuild", action="store_true", help="Ignore SQLite index cache and rebuild all local logs")
     parser.add_argument("--update-pricing", action="store_true", help="Fetch latest LiteLLM public pricing table into local cache")
@@ -210,17 +216,62 @@ def main(argv: list[str] | None = None):
             webbrowser.open(f"http://127.0.0.1:{args.port}")
         return
 
-    if args.statusline:
-        _print_statusline(args.db, args.range, args.agent)
+    if args.mcp:
+        serve_mcp_stdio(args.db)
         return
 
-    if args.summary or args.json:
-        d = build_summary_payload(args.db, args.range, args.start_date, args.end_date, args.agent)
-        _print_summary(d, as_json=args.json)
+    if args.mcp_config:
+        cfg_out = build_mcp_client_configs()
+        if args.json:
+            print(json.dumps(cfg_out, ensure_ascii=False, indent=2))
+            return
+        print("Claude Code:")
+        print(f"  {cfg_out['claude_code_cli']}")
+        print("\nCodex CLI:")
+        print(f"  {cfg_out['codex_cli']}")
+        print("\nCursor / Antigravity / Claude Desktop (mcpServers JSON):")
+        print(json.dumps(cfg_out["mcp_servers_json"], ensure_ascii=False, indent=2))
         return
 
     if args.diag:
         evs, titles, ms, _ = load_all_events_cached(args.db, force_refresh=args.rebuild)
+        if args.json:
+            agents_diag = []
+            for ag_key in AGENT_ORDER:
+                sub = [e for e in evs if e[1] == ag_key]
+                if not sub:
+                    continue
+                unc = sum(e[5] for e in sub)
+                crd = sum(e[6] for e in sub)
+                out = sum(e[7] for e in sub)
+                agents_diag.append(
+                    {
+                        "agent": ag_key,
+                        "label": AGENT_LABELS[ag_key],
+                        "turns": len(sub),
+                        "in_uncached_tokens": unc,
+                        "cache_read_tokens": crd,
+                        "out_tokens": out,
+                        "total_tokens": unc + crd + out,
+                    }
+                )
+            print(
+                json.dumps(
+                    {
+                        "version": __version__,
+                        "load_ms": round(ms, 2),
+                        "sessions": len(titles),
+                        "events": len(evs),
+                        "detected_agents": agents_diag,
+                        "config_file": str(CONFIG_FILE),
+                        "index_db": str(INDEX_DB),
+                        "pricing_cache": str(PRICING_CACHE_FILE),
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return
         print(f"⚡ Load time: {ms:.1f} ms (Session titles: {len(titles)}, Events: {len(evs)})")
         found_any = False
         for ag_key in AGENT_ORDER:
@@ -235,6 +286,15 @@ def main(argv: list[str] | None = None):
             print(f"  {label:<22} Turns: {len(sub):>6} | Total: {fmt_kmb(unc + crd + out):>7} (Uncached {fmt_kmb(unc)}, Cache {fmt_kmb(crd)}, Out {fmt_kmb(out)})")
         if not found_any:
             print("  (no local agent logs detected)")
+        return
+
+    if args.statusline:
+        _print_statusline(args.db, args.range, args.agent)
+        return
+
+    if args.summary or args.json:
+        d = build_summary_payload(args.db, args.range, args.start_date, args.end_date, args.agent)
+        _print_summary(d, as_json=args.json)
         return
 
     launch_web_dashboard(args.db, port=args.port, open_browser=not args.no_open, background=False)
