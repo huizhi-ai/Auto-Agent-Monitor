@@ -1,0 +1,21 @@
+# Byte-compiled / packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Editors & OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Local test artifacts & caches
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+events_v*.pkl
