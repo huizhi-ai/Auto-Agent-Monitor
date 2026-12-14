@@ -6,6 +6,10 @@ TARBALL_BASE="${AGENT_USAGE_TARBALL_BASE:-https://github.com/jinjunlee/agent-usa
 REF="${AGENT_USAGE_REF:-main}"
 INSTALL_DIR="${AGENT_USAGE_HOME:-$HOME/.local/share/agent-usage}"
 BIN_DIR="${AGENT_USAGE_BIN_DIR:-$HOME/.local/bin}"
+CUSTOM_BIN_DIR=0
+if [ -n "${AGENT_USAGE_BIN_DIR:-}" ]; then
+  CUSTOM_BIN_DIR=1
+fi
 UNINSTALL=0
 LOCAL_ONLY=0
 
@@ -35,6 +39,7 @@ while [ "$#" -gt 0 ]; do
     --bin-dir)
       [ "$#" -ge 2 ] || { echo "error: --bin-dir requires a value" >&2; exit 2; }
       BIN_DIR="$2"
+      CUSTOM_BIN_DIR=1
       shift 2
       ;;
     --local)
@@ -65,6 +70,14 @@ case "$INSTALL_DIR" in
 esac
 
 if [ "$UNINSTALL" -eq 1 ]; then
+  for link_dir in /opt/homebrew/bin /usr/local/bin; do
+    if [ -L "$link_dir/agent-usage" ]; then
+      target="$(readlink "$link_dir/agent-usage" 2>/dev/null || true)"
+      if [ "$target" = "$BIN_DIR/agent-usage" ]; then
+        rm -f "$link_dir/agent-usage"
+      fi
+    fi
+  done
   rm -f "$BIN_DIR/agent-usage"
   rm -rf "$INSTALL_DIR"
   echo "Removed $BIN_DIR/agent-usage and $INSTALL_DIR"
@@ -177,7 +190,6 @@ LAUNCHER="$BIN_DIR/agent-usage"
 
 "$PYTHON_BIN" - "$LAUNCHER" "$INSTALL_DIR/src" "$PYTHON_BIN" <<'PY'
 import os
-import stat
 import sys
 from pathlib import Path
 
@@ -203,17 +215,40 @@ PY
 VERSION="$("$LAUNCHER" --version 2>/dev/null || echo "agent-usage")"
 echo "Installed $VERSION -> $LAUNCHER"
 
+LINKED_BIN=""
 case ":$PATH:" in
   *":$BIN_DIR:"*)
     echo "Run: agent-usage"
     ;;
   *)
-    echo ""
-    echo "Note: $BIN_DIR is not in your PATH yet."
-    echo "Add it once to your shell profile (~/.zshrc or ~/.bashrc):"
-    echo "  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.zshrc && source ~/.zshrc"
-    echo ""
-    echo "Or run directly now:"
-    echo "  \"$LAUNCHER\""
+    if [ "$CUSTOM_BIN_DIR" -eq 0 ]; then
+      for cand in /opt/homebrew/bin /usr/local/bin; do
+        case ":$PATH:" in
+          *":$cand:"*)
+            if [ -d "$cand" ] && [ -w "$cand" ]; then
+              existing_target=""
+              if [ -L "$cand/agent-usage" ]; then
+                existing_target="$(readlink "$cand/agent-usage" 2>/dev/null || true)"
+              fi
+              if { [ ! -e "$cand/agent-usage" ] && [ ! -L "$cand/agent-usage" ]; } || [ "$existing_target" = "$LAUNCHER" ]; then
+                ln -sf "$LAUNCHER" "$cand/agent-usage"
+                LINKED_BIN="$cand/agent-usage"
+                echo "Linked $LINKED_BIN -> $LAUNCHER"
+                echo "Run: agent-usage"
+                break
+              fi
+            fi
+            ;;
+        esac
+      done
+    fi
+    if [ -z "$LINKED_BIN" ]; then
+      echo ""
+      echo "Note: $BIN_DIR is not in your PATH yet."
+      echo "Run directly now:"
+      echo "  \"$LAUNCHER\""
+      echo "Or add to ~/.zshrc (~/.bashrc):"
+      echo "  export PATH=\"$BIN_DIR:\$PATH\""
+    fi
     ;;
 esac

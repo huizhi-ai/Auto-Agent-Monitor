@@ -39,7 +39,7 @@
 ### One-line install (Mac / Linux — only Python `>= 3.9` required)
 No `uv`, `pipx`, `pip`, or PyPI access required:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh && export PATH="$HOME/.local/bin:$PATH" && agent-usage
+curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh && ~/.local/bin/agent-usage
 ```
 To update later, re-run the installer; to uninstall:
 ```bash
@@ -61,7 +61,7 @@ git clone --depth 1 https://github.com/jinjunlee/agent-usage.git
 cd agent-usage
 PYTHONPATH=src python3 -m agent_usage
 # or install locally to ~/.local/bin/agent-usage without touching Python packages:
-sh install.sh --local
+sh install.sh --local && ~/.local/bin/agent-usage
 ```
 
 ## CLI Usage
@@ -115,14 +115,13 @@ python3 -m unittest discover -s tests -v
 ### 快速安装（推荐，无需预先安装 `uv` / `pipx`）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh && export PATH="$HOME/.local/bin:$PATH" && agent-usage
+curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh && ~/.local/bin/agent-usage
 ```
 
-如果未将 `~/.local/bin` 加入 `PATH` 或网络不便直连 `raw.githubusercontent.com`，也可直接克隆后本地安装：
+如果网络不便直连 `raw.githubusercontent.com`，也可直接克隆后本地安装：
 
 ```bash
-git clone --depth 1 https://github.com/jinjunlee/agent-usage.git
-cd agent-usage && sh install.sh --local
+git clone --depth 1 https://github.com/jinjunlee/agent-usage.git && cd agent-usage && sh install.sh --local && ~/.local/bin/agent-usage
 ```
 
 若本机已安装 `uv` / `pipx`，也可使用 `uvx --from git+https://github.com/jinjunlee/agent-usage.git agent-usage`。
