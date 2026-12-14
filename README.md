@@ -36,7 +36,18 @@
 
 ## Quick Start
 
-### Run with `uvx` or `pipx`
+### One-line install (Mac / Linux — only Python `>= 3.9` required)
+No `uv`, `pipx`, `pip`, or PyPI access required:
+```bash
+curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh && export PATH="$HOME/.local/bin:$PATH" && agent-usage
+```
+To update later, re-run the installer; to uninstall:
+```bash
+curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh -s -- --uninstall
+```
+
+### Run with `uv` or `pipx` (Mac / Linux / Windows)
+If you already have `uv` (`brew install uv`) or `pipx` (`brew install pipx && pipx ensurepath`):
 ```bash
 uvx --from git+https://github.com/jinjunlee/agent-usage.git agent-usage
 # or
@@ -44,11 +55,13 @@ pipx install git+https://github.com/jinjunlee/agent-usage.git
 agent-usage
 ```
 
-### Run from source
+### Run from source / offline install
 ```bash
-git clone https://github.com/jinjunlee/agent-usage.git
+git clone --depth 1 https://github.com/jinjunlee/agent-usage.git
 cd agent-usage
 PYTHONPATH=src python3 -m agent_usage
+# or install locally to ~/.local/bin/agent-usage without touching Python packages:
+sh install.sh --local
 ```
 
 ## CLI Usage
@@ -98,6 +111,21 @@ python3 -m unittest discover -s tests -v
 ## 中文说明
 
 纯 Python 标准库（`>= 3.9`）构建的本地 AI Coding Agent 统一用量看板与 CLI，无需任何第三方依赖、默认完全离线运行。
+
+### 快速安装（推荐，无需预先安装 `uv` / `pipx`）
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh && export PATH="$HOME/.local/bin:$PATH" && agent-usage
+```
+
+如果未将 `~/.local/bin` 加入 `PATH` 或网络不便直连 `raw.githubusercontent.com`，也可直接克隆后本地安装：
+
+```bash
+git clone --depth 1 https://github.com/jinjunlee/agent-usage.git
+cd agent-usage && sh install.sh --local
+```
+
+若本机已安装 `uv` / `pipx`，也可使用 `uvx --from git+https://github.com/jinjunlee/agent-usage.git agent-usage`。
 
 - **自动识别本机已用端**：仅展示本机真实存在记录的端；超过 4 个端时顶栏自动收敛为下拉菜单，绝不换行撑爆。
 - **插件化 Adapter + SQLite 索引**：内置 9 个数据源适配（含 Claude Code、Codex、Cursor/Grok、Antigravity、Gemini CLI、Devin、OpenClaw、Hermes Agent、CC-Switch 代理），增量写入 `~/.cache/agent-usage/index.sqlite`。
