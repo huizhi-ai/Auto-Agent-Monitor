@@ -9,7 +9,7 @@
 [![Python 3.9+](https://img.shields.io/badge/python-%3E%3D3.9-3b82f6?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20stdlib%20only-10b981?style=flat-square)](pyproject.toml)
 [![MCP Ready](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-8b5cf6?style=flat-square)](src/agent_usage/mcp.py)
-[![License: MIT](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-52525b?style=flat-square)](LICENSE)
 
 [English](README.md) · **简体中文**
 
@@ -253,4 +253,4 @@ python3 -m unittest discover -s tests -v
 
 ## 开源协议
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE)
