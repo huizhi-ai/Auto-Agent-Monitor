@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "agent-usage": {
+      "command": "agent-usage",
+      "args": ["--mcp"]
+    }
+  }
+}

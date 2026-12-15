@@ -5,9 +5,10 @@
 **Zero-dependency, local-first web dashboard, CLI, and MCP server to monitor token usage, cache efficiency, 5-hour quota pace, subscription ROI, and context bloat across AI coding agents.**
 
 [![Huizhi AI](https://img.shields.io/badge/by-Huizhi%20AI-18181b?style=flat-square)](https://github.com/huizhi-ai)
+[![CI](https://github.com/huizhi-ai/agent-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/huizhi-ai/agent-usage/actions/workflows/ci.yml)
 [![Python 3.9+](https://img.shields.io/badge/python-%3E%3D3.9-3b82f6?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20stdlib%20only-10b981?style=flat-square)](pyproject.toml)
-[![MCP Ready](https://img.shields.io/badge/MCP-stdio%20JSON--RPC-8b5cf6?style=flat-square)](src/agent_usage/mcp.py)
+[![MCP Ready](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-8b5cf6?style=flat-square)](src/agent_usage/mcp.py)
 [![License: MIT](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
 
 **English** · [简体中文 (README.zh-CN.md)](README.zh-CN.md) · [页内中文速览](#中文说明)
@@ -151,37 +152,42 @@ Export directly from the dashboard or via the `render_usage_card_svg` MCP tool i
 
 ## MCP Server
 
-Built-in zero-dependency JSON-RPC 2.0 stdio server (`agent-usage --mcp`), supporting both newline-delimited JSON and `Content-Length` framing. Print ready-to-paste client configs on your machine:
+Built-in zero-dependency JSON-RPC 2.0 server supporting **stdio** (`agent-usage --mcp`, newline & `Content-Length` framing) and **Streamable HTTP** (`http://127.0.0.1:8765/mcp` while the Web Dashboard runs). Auto-wire local coding agents safely with `.bak` backups, or print manual snippets:
 
 ```bash
-agent-usage --mcp-config
+agent-usage --setup mcp --dry-run          # Preview changes across Claude, Codex, Cursor, Antigravity
+agent-usage --setup mcp --target auto      # Safely register MCP server into detected clients
+agent-usage --setup statusline             # Optional: wire Claude Code statusLine
+agent-usage --mcp-config                   # Print copyable CLI commands & mcpServers JSON
 ```
 
-| MCP Tool / Resource | Purpose |
+| MCP Primitive | Purpose |
 |---|---|
 | `get_usage_summary` | Window totals, cache hit %, 5h rolling P90 pace, monthly projection & subscription ROI |
 | `diagnose_costs` | Bloated context sessions (`high`/`med`), low-cache models, budget warnings & hints |
+| `simulate_model_savings` | Estimate savings by routing short, low-output flagship turns to faster sibling models |
 | `query_usage_turns` | Search individual turns filtered by date, agent, workspace, or session |
 | `manage_usage_config` | Read/update budget, subscriptions, display name, or refresh LiteLLM pricing |
 | `render_usage_card_svg` | Render 840×400 Light/Dark & EN/中文 SVG summary cards |
-| `usage://summary/month` · `usage://diagnostics` · `usage://config` | Read-only MCP resources |
+| Prompts: `weekly-cost-review` · `bloat-audit` · `plan-roi-audit` | Ready-to-run slash audit prompts for MCP clients |
+| Resources: `usage://summary/month` · `usage://diagnostics` · `usage://config` | Read-only structured MCP resources |
 
 ---
 
 ## CLI Usage
 
 ```bash
-agent-usage                    # Start Web Dashboard at http://127.0.0.1:8765
+agent-usage                    # Start Web Dashboard (http://127.0.0.1:8765) + HTTP /mcp + AI Audit modal
 agent-usage --mcp              # Run zero-dependency stdio MCP server
-agent-usage --mcp-config       # Print MCP setup snippets (Claude Code, Codex, Cursor, Antigravity)
-agent-usage --summary          # Terminal summary (this month, incl. 5h window & ROI)
-agent-usage --summary --json   # Machine-readable JSON output
+agent-usage --setup mcp        # Safely wire MCP into Claude Code / Codex / Cursor / Antigravity (--uninstall supported)
+agent-usage --summary          # Terminal summary (supports --json or --format md)
+agent-usage --savings          # Simulate lightweight-turn model routing savings (--json / --format md)
+agent-usage --ask "..."        # Ask AI/offline advisor about your usage (auto-detects OpenAI / Anthropic / Ollama)
+agent-usage --check --p90-pct 90 --budget-pct 90  # Exit 2 on alert for hooks/cron
 agent-usage --statusline       # Compact 1-line summary (e.g. ⚡ 220.82M · ~$412.94)
 agent-usage --update-pricing   # Refresh local pricing cache from LiteLLM public registry
 agent-usage --diag --rebuild   # Rebuild SQLite index and inspect detected sources (--json supported)
-agent-usage --daemon           # Run in background (POSIX)
-agent-usage --status           # Check background daemon
-agent-usage --stop             # Stop background daemon
+agent-usage --daemon           # Run in background (POSIX) · --status / --stop
 ```
 
 ---
@@ -255,9 +261,11 @@ curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.
 | 命令 / MCP 工具 | 用途说明 |
 |---|---|
 | `agent-usage` / `--daemon` / `--stop` | 启动本地 Web 看板（`127.0.0.1:8765`）及后台守护进程管理 |
-| `agent-usage --mcp` | 启动零依赖 stdio MCP Server（提供 `get_usage_summary`、`diagnose_costs`、`query_usage_turns`、`manage_usage_config`、`render_usage_card_svg` 与 3 个只读资源） |
+| `agent-usage --mcp` / `--setup mcp` | 启动 stdio MCP Server（另在看板 `/mcp` 提供 Streamable HTTP 端点，支持 6 个工具 + 3 个 Prompts + 3 个资源），或一键备份并接入各端配置 |
 | `agent-usage --mcp-config` | 打印适用于 Claude Code、Codex、Cursor、Antigravity 等客户端的 MCP 接入配置 |
-| `agent-usage --summary` / `--json` / `--statusline` | 终端打印本月摘要、JSON 导出或单行状态栏输出 |
+| `agent-usage --savings` / `--check` | 评估轻量轮次切模型可省金额，或对月预算 / 5h P90 进行自动化阈值检查（超限返回退出码 `2`） |
+| `agent-usage --ask "..."` | 用自然语言提问本地账单（自动识别 `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / 本地 Ollama，无 Key 时自动离线诊断） |
+| `agent-usage --summary` / `--format md` / `--json` | 终端打印本月摘要、Markdown 审计简报或结构化 JSON |
 | `agent-usage --diag --rebuild` / `--update-pricing` | 重建 `~/.cache/agent-usage/index.sqlite` 索引缓存，或按需同步 LiteLLM 最新单价 |
 
 > 更多配置文件说明（`~/.config/agent-usage/config.json`）、数据源目录对照表、截图与扩展新 Adapter 指南，请阅读完整中文文档：[**README.zh-CN.md**](README.zh-CN.md)。

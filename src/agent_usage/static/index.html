@@ -75,6 +75,9 @@
   .page-sub { font-size: 12.5px; color: var(--muted); margin-top: 5px; line-height: 1.45; }
 
   .btn-dark { background: var(--text); color: var(--bg); border: 0; border-radius: 999px; height: 32px; padding: 0 14px; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .btn-ai { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; height: 32px; padding: 0 13px; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background .15s, border-color .15s; }
+  .btn-ai:hover { background: var(--surface-hover); border-color: var(--muted); }
+  .ai-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-sess); }
   .btn-ghost { background: transparent; border: 0; color: var(--muted); font-size: 12.5px; cursor: pointer; padding: 4px 8px; }
 
   .surface-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; contain: content; }
@@ -242,7 +245,13 @@
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; z-index: 950; padding: 20px; backdrop-filter: blur(4px); }
   .modal-box { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; max-width: 890px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
-  .modal-img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); display: block; }
+  .modal-img { width: 100%; height: auto; border-radius: 16px; border: 0; display: block; }
+  .ai-panel { display: flex; flex-direction: column; gap: 12px; }
+  .ai-answer { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; max-height: 290px; overflow-y: auto; color: var(--text); }
+  .ai-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ai-ask-row { display: flex; gap: 8px; align-items: center; }
+  .ai-input { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; height: 34px; padding: 0 14px; font-size: 13px; color: var(--text); outline: none; }
+  .ai-input:focus { border-color: var(--text); }
   .speed-dot.live { animation: au-pulse 2.4s ease-in-out infinite; }
   @keyframes au-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 
@@ -312,6 +321,7 @@
         <div class="page-sub" data-i18n="banner_t2">纯本地读取日志与状态库，自动探测已安装端并区分新输入、缓存命中与输出，数据不离开本机。</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+        <button class="btn-ai" id="aiAuditBtn"><span class="ai-dot"></span><span data-i18n="btn_ai_audit">AI 诊断</span></button>
         <button class="btn-dark" id="goBillingBtn" data-i18n="btn_view_billing">查看用量明细</button>
       </div>
     </div>
@@ -570,6 +580,29 @@
   </div>
 </div>
 
+<div class="modal-backdrop hidden" id="aiModal">
+  <div class="modal-box" style="max-width:740px;">
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:14.5px;font-weight:600;" data-i18n="ai_title">AI 用量诊断与问答</span>
+        <span class="badge num" id="aiProviderBadge">Offline</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="ctrl-btn" id="copyAuditBtn" data-i18n="btn_copy_audit">复制 AI 诊断 Prompt</button>
+        <button class="ctrl-btn" id="closeAiBtn" data-i18n="btn_close">关闭</button>
+      </div>
+    </div>
+    <div class="ai-panel">
+      <div class="ai-chips" id="aiPresetChips"></div>
+      <div class="ai-ask-row">
+        <input type="text" class="ai-input" id="aiQuestionInput" data-i18n-ph="ai_ph" placeholder="用自然语言提问，例如：这周哪类会话最烧钱？如何省钱？" />
+        <button class="btn-dark" id="aiAskSendBtn" data-i18n="btn_ask_send">提问</button>
+      </div>
+      <div class="ai-answer num" id="aiAnswerBox"></div>
+    </div>
+  </div>
+</div>
+
 <div class="tip num" id="tip"></div>
 
 <script>
@@ -586,6 +619,8 @@ const I18N = {
     banner_t1: '个人全端 AI Agent 统一用量看板',
     banner_t2: '纯本地读取日志与状态库，自动探测已安装端并区分新输入、缓存命中与输出，数据不离开本机。',
     btn_view_billing: '查看用量明细', btn_close: '关闭',
+    btn_ai_audit: 'AI 诊断', ai_title: 'AI 用量诊断与省钱顾问', btn_copy_audit: '复制 AI 诊断 Prompt',
+    btn_copied: '已复制 ✓', ai_ph: '提问：这周哪类会话最烧钱？怎么切模型省钱？', btn_ask_send: '分析', ai_loading: '正在分析本地数据…',
     pool_title: '本地广义消耗池', pool_est_cost: '参考标价估算',
     unc_lbl: '未缓存新输入', cache_lbl: '缓存命中读取', out_lbl: '模型精确输出',
     btn_set_budget: '月预算', btn_edit_budget: '改预算',
@@ -627,6 +662,8 @@ const I18N = {
     banner_t1: 'Local-First Unified AI Agent Usage Dashboard',
     banner_t2: 'Auto-detects local agents and proxies on your machine. Distinguishes uncached input, cache reads, and outputs — 100% offline.',
     btn_view_billing: 'View Breakdown', btn_close: 'Dismiss',
+    btn_ai_audit: 'AI Audit', ai_title: 'AI Cost Audit & Q&A', btn_copy_audit: 'Copy AI Audit Prompt',
+    btn_copied: 'Copied ✓', ai_ph: 'Ask anything, e.g. Where can I cut token spend this month?', btn_ask_send: 'Ask', ai_loading: 'Analyzing local telemetry…',
     pool_title: 'Token Consumption Pool', pool_est_cost: 'Ref. Est. Cost',
     unc_lbl: 'Uncached Input', cache_lbl: 'Cache Reads', out_lbl: 'Output Tokens',
     btn_set_budget: 'Budget', btn_edit_budget: 'Budget',
@@ -1937,6 +1974,99 @@ document.getElementById('shareModal').onclick = e => {
   if (e.target.id === 'shareModal') document.getElementById('shareModal').classList.add('hidden');
 };
 
+let lastAuditMarkdown = '';
+async function openAiAuditModal() {
+  const modal = document.getElementById('aiModal');
+  const ansBox = document.getElementById('aiAnswerBox');
+  const badge = document.getElementById('aiProviderBadge');
+  const chipsEl = document.getElementById('aiPresetChips');
+  const presets = curLang === 'zh'
+    ? ['这周我最值得优化的省钱点是什么？', '哪些长会话发生了上下文膨胀？', '订阅套餐 ROI 划不划算？']
+    : ['Where can I save the most spend?', 'Which sessions show context bloat?', 'Is my monthly plan ROI worth it?'];
+  chipsEl.innerHTML = presets.map(q => `<button type="button" class="ctrl-btn" data-ai-q="${escHtml(q)}">${escHtml(q)}</button>`).join('');
+  modal.classList.remove('hidden');
+  ansBox.textContent = L('ai_loading');
+  try {
+    const res = await fetch(`/api/audit?${buildFilterParams().toString()}`);
+    if (res.ok) {
+      const data = await res.json();
+      lastAuditMarkdown = data.audit_markdown || '';
+      badge.textContent = data.llm_backend ? `${data.llm_backend.provider} · ${data.llm_backend.model}` : 'Offline Advisor';
+      const sav = data.savings || {};
+      const lines = [
+        `${curLang === 'zh' ? '统计窗口' : 'Window'}: ${data.window_label} · ~$${Number(data.est_cost_usd || 0).toFixed(2)}`,
+        sav.recommendations && sav.recommendations.length
+          ? `${curLang === 'zh' ? '轻量化轮次切模型可省' : 'Lightweight-turn routing savings'}: ~$${Number(sav.est_savings_usd || 0).toFixed(2)} (${sav.total_candidate_turns}/${sav.window_turns} ${curLang === 'zh' ? '轮' : 'turns'})`
+          : (curLang === 'zh' ? '轻量化切模型空间较小（缓存命中与模型选择已较合理）。' : 'Minimal flagship-to-mini routing upside detected in this window.'),
+        '',
+        lastAuditMarkdown,
+      ];
+      ansBox.textContent = lines.join('\n');
+    }
+  } catch (err) {
+    ansBox.textContent = String(err);
+  }
+}
+async function sendAiQuestion(questionText) {
+  const q = String(questionText || document.getElementById('aiQuestionInput').value || '').trim();
+  if (!q) return;
+  const ansBox = document.getElementById('aiAnswerBox');
+  const badge = document.getElementById('aiProviderBadge');
+  ansBox.textContent = L('ai_loading');
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q, range: curRange, agent: curAgent || null }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      lastAuditMarkdown = data.audit_markdown || lastAuditMarkdown;
+      badge.textContent = data.offline_fallback ? 'Offline Advisor' : `${data.provider} · ${data.model}`;
+      ansBox.textContent = data.answer || '';
+    }
+  } catch (err) {
+    ansBox.textContent = String(err);
+  }
+}
+document.getElementById('aiAuditBtn').onclick = openAiAuditModal;
+document.getElementById('closeAiBtn').onclick = () => document.getElementById('aiModal').classList.add('hidden');
+document.getElementById('aiModal').onclick = e => {
+  if (e.target.id === 'aiModal') document.getElementById('aiModal').classList.add('hidden');
+};
+document.getElementById('aiAskSendBtn').onclick = () => sendAiQuestion();
+document.getElementById('aiQuestionInput').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); sendAiQuestion(); }
+  else if (e.key === 'Escape') { e.preventDefault(); document.getElementById('aiModal').classList.add('hidden'); }
+};
+document.getElementById('aiPresetChips').onclick = e => {
+  const btn = e.target.closest('button[data-ai-q]');
+  if (!btn) return;
+  const q = btn.dataset.aiQ;
+  document.getElementById('aiQuestionInput').value = q;
+  sendAiQuestion(q);
+};
+document.getElementById('copyAuditBtn').onclick = async () => {
+  const txt = lastAuditMarkdown || document.getElementById('aiAnswerBox').textContent || '';
+  if (!txt) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(txt);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const btn = document.getElementById('copyAuditBtn');
+    const prev = L('btn_copy_audit');
+    btn.textContent = L('btn_copied');
+    setTimeout(() => { btn.textContent = prev; }, 1600);
+  } catch (_) {}
+};
+
 let searchTimer = 0;
 document.getElementById('evSearch').oninput = () => {
   clearTimeout(searchTimer);
@@ -1978,6 +2108,8 @@ window.addEventListener('keydown', e => {
     switchPage('billing');
     document.getElementById('evSearch').focus();
   } else if (e.key === 'Escape') {
+    const aiModal = document.getElementById('aiModal');
+    if (aiModal && !aiModal.classList.contains('hidden')) { aiModal.classList.add('hidden'); return; }
     const modal = document.getElementById('shareModal');
     if (modal && !modal.classList.contains('hidden')) { modal.classList.add('hidden'); return; }
     let dirty = false;

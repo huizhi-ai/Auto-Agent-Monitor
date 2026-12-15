@@ -1,0 +1,22 @@
+{
+  "name": "agent-usage",
+  "version": "0.6.0",
+  "description": "Zero-dependency, local-first web dashboard, CLI, and stdio/HTTP MCP server for monitoring AI coding agent token usage, cache efficiency, 5-hour quota pace, subscription ROI, and context bloat.",
+  "author": {
+    "name": "Huizhi AI",
+    "url": "https://github.com/huizhi-ai"
+  },
+  "homepage": "https://github.com/huizhi-ai/agent-usage",
+  "repository": "https://github.com/huizhi-ai/agent-usage",
+  "license": "MIT",
+  "keywords": [
+    "ai-agents",
+    "token-usage",
+    "cost-tracking",
+    "mcp",
+    "claude-code",
+    "codex",
+    "cursor",
+    "antigravity"
+  ]
+}

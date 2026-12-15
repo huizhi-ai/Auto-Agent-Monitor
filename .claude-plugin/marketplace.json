@@ -1,0 +1,14 @@
+{
+  "name": "huizhi-ai-plugins",
+  "owner": {
+    "name": "Huizhi AI",
+    "url": "https://github.com/huizhi-ai"
+  },
+  "plugins": [
+    {
+      "name": "agent-usage",
+      "source": "./",
+      "description": "Local-first AI coding agent token usage, cost diagnostics, and ROI tracker (CLI, dashboard, Skill, and stdio/HTTP MCP server)."
+    }
+  ]
+}

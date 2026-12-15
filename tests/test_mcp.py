@@ -75,8 +75,10 @@ class TestMcpServerAndAiNativeCli(unittest.TestCase):
                     "query_usage_turns",
                     "manage_usage_config",
                     "render_usage_card_svg",
+                    "simulate_model_savings",
                 ],
             )
+            self.assertIn("prompts", init_resp["result"]["capabilities"])
 
             sum_resp = handle_jsonrpc_message(
                 {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "get_usage_summary", "arguments": {"range": "month"}}}
@@ -129,6 +131,19 @@ class TestMcpServerAndAiNativeCli(unittest.TestCase):
 
             bad_method = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 13, "method": "unknown/method"})
             self.assertEqual(bad_method["error"]["code"], -32601)
+
+            sav_resp = handle_jsonrpc_message(
+                {"jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": {"name": "simulate_model_savings", "arguments": {"range": "month"}}}
+            )["result"]["structuredContent"]
+            self.assertGreater(sav_resp["est_savings_usd"], 0)
+            self.assertTrue(sav_resp["recommendations"])
+
+            plist = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 15, "method": "prompts/list"})
+            self.assertEqual(len(plist["result"]["prompts"]), 3)
+            pget = handle_jsonrpc_message(
+                {"jsonrpc": "2.0", "id": 16, "method": "prompts/get", "params": {"name": "weekly-cost-review"}}
+            )
+            self.assertIn("AI Coding Agent Usage Audit", pget["result"]["messages"][0]["content"]["text"])
 
     def test_stdio_line_and_content_length_framing(self):
         evs, titles, cfg = _sample_dataset()
@@ -183,7 +198,7 @@ class TestMcpServerAndAiNativeCli(unittest.TestCase):
             lines = [json.loads(l) for l in proc.stdout.splitlines() if l.strip()]
             self.assertEqual(len(lines), 2)
             self.assertEqual(lines[0]["result"]["serverInfo"]["name"], "agent-usage")
-            self.assertEqual(len(lines[1]["result"]["tools"]), 5)
+            self.assertEqual(len(lines[1]["result"]["tools"]), 6)
 
             diag = subprocess.run(
                 [sys.executable, "-m", "agent_usage", "--diag", "--json", "--db", f"{td}/missing.db"],

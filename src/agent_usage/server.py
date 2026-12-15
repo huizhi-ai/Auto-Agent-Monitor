@@ -13,9 +13,11 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .advisor import ask_usage_assistant, build_audit_markdown, detect_llm_backend, simulate_model_savings
 from .aggregator import aggregate_events, compute_detected_agents, query_events
 from .card import render_share_svg
 from .config import load_config, safe_int, save_config
+from .mcp import PROMPTS, RESOURCES, TOOL_DEFINITIONS, handle_jsonrpc_message
 from .store import read_cached_index, sync_all_events
 
 
@@ -104,11 +106,11 @@ def create_server(
     html_bytes = _load_static_html()
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        def _send_bytes(self, body: bytes, content_type: str, extra_headers: dict[str, str] | None = None):
+        def _send_bytes(self, body: bytes, content_type: str, extra_headers: dict[str, str] | None = None, status: int = 200):
             ae = (self.headers.get("Accept-Encoding") or "").lower()
             use_gzip = "gzip" in ae and len(body) >= 512
             out = gzip.compress(body, compresslevel=5) if use_gzip else body
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", content_type)
             if use_gzip:
                 self.send_header("Content-Encoding", "gzip")
@@ -120,9 +122,9 @@ def create_server(
             self.end_headers()
             self.wfile.write(out)
 
-        def _send_json(self, obj: dict | bytes):
-            body = obj if isinstance(obj, bytes) else json.dumps(obj).encode("utf-8")
-            self._send_bytes(body, "application/json; charset=utf-8")
+        def _send_json(self, obj: dict | list | bytes, status: int = 200):
+            body = obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self._send_bytes(body, "application/json; charset=utf-8", status=status)
 
         def _get_payload_bytes(self, qs: dict, force_refresh: bool = False) -> tuple[bytes, dict | None]:
             agent = qs.get("agent", [""])[0] or None
@@ -187,8 +189,70 @@ def create_server(
                 state["events_cache"][ekey] = matched
             return matched
 
+        def _build_in_memory_bundle(self, qs: dict) -> tuple[dict, dict, dict]:
+            agent = qs.get("agent", [""])[0] or None
+            rng = qs.get("range", ["month"])[0] or "month"
+            d_from = qs.get("from", [""])[0] or None
+            d_to = qs.get("to", [""])[0] or None
+            mwt_raw = qs.get("merge_wt", [""])[0]
+            with state["lock"]:
+                cfg = state["config"]
+                merge_wt = cfg["merge_worktrees"] if mwt_raw == "" else (mwt_raw == "1")
+                evs_ref = state["events"]
+                ts_ref = state["ts_index"]
+                titles_ref = state["titles"]
+                detected_ref = state["detected"]
+            d = aggregate_events(
+                evs_ref, ts_ref, titles_ref, rng, d_from, d_to,
+                None, agent, None, cfg, merge_wt, detected_ref,
+            )
+            sav = simulate_model_savings(evs_ref, ts_ref, cfg.get("model_rates") or {}, rng, d_from, d_to, agent)
+            return d, sav, cfg
+
         def do_POST(self):
             parsed = urlparse(self.path)
+            if parsed.path == "/mcp":
+                try:
+                    clen = safe_int(self.headers.get("Content-Length"), 0, 0, 1_048_576)
+                    raw = self.rfile.read(clen) if clen > 0 else b""
+                    msg = json.loads(raw.decode("utf-8"))
+                except Exception as exc:
+                    self._send_json({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}, status=400)
+                    return
+                if isinstance(msg, list):
+                    replies = [r for item in msg if (r := handle_jsonrpc_message(item, devin_db)) is not None]
+                    if not replies:
+                        self.send_response(202)
+                        self.end_headers()
+                        return
+                    self._send_json(replies)
+                    return
+                resp = handle_jsonrpc_message(msg, devin_db)
+                if resp is None:
+                    self.send_response(202)
+                    self.end_headers()
+                    return
+                self._send_json(resp)
+                return
+
+            if parsed.path == "/api/ask":
+                try:
+                    clen = safe_int(self.headers.get("Content-Length"), 0, 0, 32768)
+                    raw = self.rfile.read(clen) if clen > 0 else b"{}"
+                    body = json.loads(raw.decode("utf-8"))
+                    if not isinstance(body, dict):
+                        body = {}
+                except Exception:
+                    self.send_error(400)
+                    return
+                question = str(body.get("question") or "").strip() or "Summarize my AI usage and cost optimization opportunities."
+                rng = str(body.get("range") or "month")
+                agent = body.get("agent") or None
+                d, sav, cfg = self._build_in_memory_bundle({"range": [rng], "agent": [agent or ""]})
+                res = ask_usage_assistant(question, devin_db, rng, agent, cfg=cfg, bundle=(d, sav))
+                self._send_json(res)
+                return
+
             if parsed.path != "/api/config":
                 self.send_error(404)
                 return
@@ -246,6 +310,33 @@ def create_server(
             elif parsed.path == "/api/data":
                 body_bytes, _ = self._get_payload_bytes(qs, force_refresh=(qs.get("refresh", ["0"])[0] == "1"))
                 self._send_json(body_bytes)
+
+            elif parsed.path == "/api/audit":
+                d, sav, cfg = self._build_in_memory_bundle(qs)
+                rng = qs.get("range", ["month"])[0] or "month"
+                agent = qs.get("agent", [""])[0] or None
+                md = build_audit_markdown(devin_db, rng, None, None, agent, bundle=(d, sav))
+                if qs.get("format", ["json"])[0] == "md":
+                    self._send_bytes(md.encode("utf-8"), "text/markdown; charset=utf-8", {"Cache-Control": "no-store"})
+                    return
+                backend = detect_llm_backend(cfg)
+                self._send_json({
+                    "window_label": d["label"],
+                    "est_cost_usd": d["est_cost"],
+                    "savings": sav,
+                    "llm_backend": {"provider": backend["provider"], "model": backend["model"]} if backend else None,
+                    "audit_markdown": md,
+                })
+
+            elif parsed.path == "/mcp":
+                self._send_json({
+                    "name": "agent-usage",
+                    "transport": "streamable-http",
+                    "endpoint": "/mcp",
+                    "tools": [t["name"] for t in TOOL_DEFINITIONS],
+                    "prompts": [p["name"] for p in PROMPTS],
+                    "resources": [r["uri"] for r in RESOURCES],
+                })
 
             elif parsed.path == "/api/share.svg":
                 body_bytes, payload_obj = self._get_payload_bytes(qs, force_refresh=False)

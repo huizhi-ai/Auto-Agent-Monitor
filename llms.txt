@@ -14,14 +14,16 @@
   `curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh`
 - Install Skill directly (Claude Code / Codex / Cursor / Antigravity):
   `npx skills add huizhi-ai/agent-usage`
-- Inspect MCP setup snippets:
+- Inspect or auto-configure MCP & Claude Code statusline/hooks (with `.bak` backups):
+  `agent-usage --setup mcp --dry-run` / `agent-usage --setup mcp --target auto`
+- Inspect MCP setup snippets (stdio + Streamable HTTP `http://127.0.0.1:8765/mcp`):
   `agent-usage --mcp-config --json`
-- Run stdio MCP Server (newline & Content-Length JSON-RPC 2.0):
+- Run stdio MCP Server (newline & Content-Length JSON-RPC 2.0, 6 tools, 3 prompts, 3 resources):
   `agent-usage --mcp`
-- Check detected local agents & paths:
-  `agent-usage --diag --json`
-- Read structured monthly summary:
-  `agent-usage --summary --json -r month`
+- Simulate lightweight-turn model routing savings & threshold alerts:
+  `agent-usage --savings --json` / `agent-usage --check --budget-pct 90 --p90-pct 90`
+- Check detected local agents & paths / structured Markdown audit:
+  `agent-usage --diag --json` / `agent-usage --summary --format md`
 
 ## Core Modules & Docs
 
@@ -29,6 +31,9 @@
 - [README.md](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/README.md): English overview, screenshots, supported sources, MCP tools, CLI reference, and Chinese quick guide.
 - [README.zh-CN.md](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/README.zh-CN.md): Full Simplified Chinese documentation with screenshots and configuration reference.
 - [install.sh](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh): POSIX shell installer (`git` clone or `tar.gz` fallback, writes `~/.local/bin/agent-usage`).
-- [src/agent_usage/mcp.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/mcp.py): Zero-dependency stdio MCP server exposing 5 tools (`get_usage_summary`, `diagnose_costs`, `query_usage_turns`, `manage_usage_config`, `render_usage_card_svg`) and 3 resources (`usage://summary/month`, `usage://diagnostics`, `usage://config`).
-- [src/agent_usage/cli.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/cli.py): CLI entry point (`--mcp`, `--mcp-config`, `--summary --json`, `--diag --json`, `--statusline`, `--update-pricing`, `--daemon`).
+- [src/agent_usage/mcp.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/mcp.py): Zero-dependency MCP server (stdio & Streamable HTTP `/mcp`) exposing 6 tools (`get_usage_summary`, `diagnose_costs`, `query_usage_turns`, `manage_usage_config`, `render_usage_card_svg`, `simulate_model_savings`), 3 prompts (`weekly-cost-review`, `bloat-audit`, `plan-roi-audit`), and 3 resources (`usage://summary/month`, `usage://diagnostics`, `usage://config`).
+- [src/agent_usage/advisor.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/advisor.py): Lightweight-turn model routing savings simulator, Markdown audit generator, `--check` threshold guard, and zero-dep OpenAI/Anthropic/Ollama Q&A advisor.
+- [src/agent_usage/setup.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/setup.py): Idempotent `--setup mcp / statusline / hook` installer with `.bak` backups and `--dry-run`.
+- [src/agent_usage/cli.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/cli.py): CLI entry point (`--mcp`, `--setup`, `--mcp-config`, `--savings`, `--check`, `--ask`, `--summary`, `--format md|json`, `--diag --json`, `--statusline`, `--update-pricing`, `--daemon`).
 - [src/agent_usage/aggregator.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/aggregator.py): Event aggregation, P90 5-hour rolling window, subscription ROI, worktree collapsing, and context bloat heuristics.
+- [server.json](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/server.json) & [.claude-plugin/plugin.json](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/.claude-plugin/plugin.json): Standard MCP Registry and Claude Code plugin manifests.

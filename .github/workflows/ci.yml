@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.9", "3.11", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Syntax and bytecode checks
+        run: |
+          sh -n install.sh
+          python -m compileall -q src
+
+      - name: Run unit and MCP integration tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Smoke test zero-prerequisite installer and CLI
+        run: |
+          sh install.sh --local --install-dir "$RUNNER_TEMP/au-home" --bin-dir "$RUNNER_TEMP/au-bin"
+          "$RUNNER_TEMP/au-bin/agent-usage" --version
+          "$RUNNER_TEMP/au-bin/agent-usage" --mcp-config --json >/dev/null
+          sh install.sh --uninstall --install-dir "$RUNNER_TEMP/au-home" --bin-dir "$RUNNER_TEMP/au-bin"

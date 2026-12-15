@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from . import __version__
+from .advisor import build_audit_markdown, simulate_model_savings
 from .aggregator import aggregate_events, compute_detected_agents, iter_matched_events
 from .card import render_share_svg
 from .config import (
@@ -40,6 +41,7 @@ SERVER_INSTRUCTIONS = (
     "use diagnose_costs to pinpoint context bloat sessions and uncached token waste; "
     "use query_usage_turns to inspect individual recent turns; "
     "use manage_usage_config to inspect/update budgets or subscription fees; "
+    "use simulate_model_savings to estimate lightweight-turn downgrade savings; "
     "use render_usage_card_svg for a shareable SVG summary card."
 )
 
@@ -169,6 +171,52 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
         "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "simulate_model_savings",
+        "title": "Simulate Model Routing Cost Savings",
+        "description": (
+            "Estimate how much USD could be saved if short, low-output turns on flagship models "
+            "(e.g. Opus, GPT-5, Gemini Pro) are routed to faster sibling models (e.g. Sonnet/Haiku, GPT-5-mini, Flash)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "range": {"type": "string", "enum": list(VALID_RANGES), "default": "month"},
+                "agent": {"type": "string", "enum": list(AGENT_ORDER)},
+                "max_out_tokens": {"type": "integer", "minimum": 50, "maximum": 4000, "default": 450},
+                "max_uncached_tokens": {"type": "integer", "minimum": 500, "maximum": 100000, "default": 8000},
+            },
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+    },
+]
+
+PROMPTS: list[dict[str, Any]] = [
+    {
+        "name": "weekly-cost-review",
+        "title": "Weekly AI Usage & Cost Review",
+        "description": "Summarize the last 7 days of agent spend, cache efficiency, top workspaces, and concrete savings actions.",
+        "arguments": [
+            {"name": "agent", "description": "Optional single agent key filter (e.g. claude, codex).", "required": False},
+        ],
+    },
+    {
+        "name": "bloat-audit",
+        "title": "Context Bloat & Uncached Spend Audit",
+        "description": "Audit high-context sessions and low-cache models to pinpoint compaction and fresh-session opportunities.",
+        "arguments": [
+            {"name": "range", "description": "Window preset (today, week, month, 7d, 30d, all).", "required": False},
+        ],
+    },
+    {
+        "name": "plan-roi-audit",
+        "title": "Subscription Plan ROI & Model Routing Check",
+        "description": "Evaluate whether active monthly subscriptions pay off and simulate lightweight-turn model routing savings.",
+        "arguments": [
+            {"name": "range", "description": "Window preset (default: month).", "required": False},
+        ],
     },
 ]
 
@@ -502,12 +550,34 @@ def _tool_render_usage_card_svg(args: dict[str, Any], devin_db: Path) -> dict[st
     return {"window_label": d["label"], "theme": theme, "lang": lang, "svg": svg}
 
 
+def _tool_simulate_model_savings(args: dict[str, Any], devin_db: Path) -> dict[str, Any]:
+    preset = _validate_range(args.get("range"), "month")
+    agent = _validate_agent(args.get("agent"))
+    max_out = _clamp_limit(args.get("max_out_tokens"), 450, 50, 4000)
+    max_unc = _clamp_limit(args.get("max_uncached_tokens"), 8000, 500, 100000)
+    evs, _, _, _ = load_all_events_cached(devin_db, force_refresh=False)
+    ts_idx = [e[0] for e in evs]
+    cfg = load_config()
+    return simulate_model_savings(
+        evs,
+        ts_idx,
+        cfg.get("model_rates") or {},
+        preset,
+        None,
+        None,
+        agent,
+        max_out_tokens=max_out,
+        max_uncached_tokens=max_unc,
+    )
+
+
 _TOOL_DISPATCH = {
     "get_usage_summary": _tool_get_usage_summary,
     "diagnose_costs": _tool_diagnose_costs,
     "query_usage_turns": _tool_query_usage_turns,
     "manage_usage_config": _tool_manage_usage_config,
     "render_usage_card_svg": _tool_render_usage_card_svg,
+    "simulate_model_savings": _tool_simulate_model_savings,
 }
 
 
@@ -555,6 +625,41 @@ def read_mcp_resource(uri: str, devin_db: Path = DEVIN_DB) -> dict[str, Any]:
     }
 
 
+def get_mcp_prompt(name: str, arguments: dict[str, Any] | None, devin_db: Path = DEVIN_DB) -> dict[str, Any]:
+    """Render one built-in MCP prompt template grounded in local telemetry."""
+    args = arguments or {}
+    if name == "weekly-cost-review":
+        agent = _validate_agent(args.get("agent"))
+        audit = build_audit_markdown(devin_db, preset="7d", agent_filter=agent)
+        prompt_text = (
+            "Review my past 7 days of AI coding agent telemetry below. Highlight key spend drivers, "
+            "cache hit efficiency, and top 3 actionable workflow adjustments:\n\n" + audit
+        )
+    elif name == "bloat-audit":
+        preset = _validate_range(args.get("range"), "month")
+        diag = json.dumps(_tool_diagnose_costs({"range": preset, "limit": 8}, devin_db), ensure_ascii=False, indent=2)
+        prompt_text = (
+            "Audit my context bloat warnings and low-cache models below. Tell me which sessions should be "
+            "compacted or split into fresh sessions first:\n\n" + diag
+        )
+    elif name == "plan-roi-audit":
+        preset = _validate_range(args.get("range"), "month")
+        summary = _tool_get_usage_summary({"range": preset}, devin_db)
+        savings = _tool_simulate_model_savings({"range": preset}, devin_db)
+        prompt_text = (
+            "Evaluate my monthly subscription ROI and lightweight-turn model routing savings below:\n\n"
+            f"Summary:\n{json.dumps({'subscription_roi': summary['subscription_roi'], 'burn_rate': summary['burn_rate'], 'est_cost_usd': summary['est_cost_usd']}, ensure_ascii=False, indent=2)}\n\n"
+            f"Routing simulation:\n{json.dumps(savings, ensure_ascii=False, indent=2)}"
+        )
+    else:
+        raise KeyError(f"Unknown prompt: {name}")
+    meta = next(p for p in PROMPTS if p["name"] == name)
+    return {
+        "description": meta["description"],
+        "messages": [{"role": "user", "content": {"type": "text", "text": prompt_text}}],
+    }
+
+
 def handle_jsonrpc_message(msg: dict[str, Any], devin_db: Path = DEVIN_DB) -> dict[str, Any] | None:
     """Handle one parsed JSON-RPC 2.0 request or notification."""
     if not isinstance(msg, dict):
@@ -581,6 +686,7 @@ def handle_jsonrpc_message(msg: dict[str, Any], devin_db: Path = DEVIN_DB) -> di
                 "capabilities": {
                     "tools": {"listChanged": False},
                     "resources": {"listChanged": False},
+                    "prompts": {"listChanged": False},
                 },
                 "serverInfo": {"name": "agent-usage", "version": __version__},
                 "instructions": SERVER_INSTRUCTIONS,
@@ -608,6 +714,19 @@ def handle_jsonrpc_message(msg: dict[str, Any], devin_db: Path = DEVIN_DB) -> di
             return {"jsonrpc": "2.0", "id": req_id, "result": read_mcp_resource(uri, devin_db)}
         except KeyError as exc:
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32002, "message": str(exc)}}
+    if method == "prompts/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": PROMPTS}}
+    if method == "prompts/get":
+        name = params.get("name")
+        if not isinstance(name, str) or not name:
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Missing prompt name"}}
+        arguments = params.get("arguments")
+        if arguments is not None and not isinstance(arguments, dict):
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Prompt arguments must be an object"}}
+        try:
+            return {"jsonrpc": "2.0", "id": req_id, "result": get_mcp_prompt(name, arguments, devin_db)}
+        except (KeyError, ValueError) as exc:
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": str(exc)}}
 
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
 

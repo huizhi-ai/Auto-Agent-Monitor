@@ -5,9 +5,10 @@
 **纯 Python 标准库、零第三方依赖、本地优先的 AI Coding Agent 用量看板、CLI 与 MCP Server——统一追踪 Token 消耗、缓存命中率、5 小时窗口配额节奏、订阅回本率（ROI）与长上下文膨胀诊断。**
 
 [![Huizhi AI](https://img.shields.io/badge/by-Huizhi%20AI-18181b?style=flat-square)](https://github.com/huizhi-ai)
+[![CI](https://github.com/huizhi-ai/agent-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/huizhi-ai/agent-usage/actions/workflows/ci.yml)
 [![Python 3.9+](https://img.shields.io/badge/python-%3E%3D3.9-3b82f6?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20stdlib%20only-10b981?style=flat-square)](pyproject.toml)
-[![MCP Ready](https://img.shields.io/badge/MCP-stdio%20JSON--RPC-8b5cf6?style=flat-square)](src/agent_usage/mcp.py)
+[![MCP Ready](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-8b5cf6?style=flat-square)](src/agent_usage/mcp.py)
 [![License: MIT](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
 
 [English](README.md) · **简体中文**
@@ -152,37 +153,43 @@ sh install.sh --local && ~/.local/bin/agent-usage
 
 ## MCP Server
 
-内置纯标准库 JSON-RPC 2.0 stdio MCP 服务（`agent-usage --mcp`），同时兼容换行 JSON 与 `Content-Length` 两种传输协议。运行下面命令可自动检测本机可执行路径并打印各客户端配置：
+内置纯标准库 JSON-RPC 2.0 服务，同时支持 **stdio**（`agent-usage --mcp`，兼容换行 JSON 与 `Content-Length`）与 **Streamable HTTP**（Web 看板运行时挂载于 `http://127.0.0.1:8765/mcp`）。支持一键备份并幂等写入本机客户端配置，或手动打印片段：
 
 ```bash
-agent-usage --mcp-config
+agent-usage --setup mcp --dry-run      # 预览即将写入 Claude / Codex / Cursor / Antigravity 的改动
+agent-usage --setup mcp --target auto  # 安全备份原配置并一键注册 MCP（支持 --uninstall 卸载）
+agent-usage --setup statusline         # 可选：一键挂载 Claude Code 状态栏（另支持 --setup hook）
+agent-usage --mcp-config               # 打印可执行命令与 mcpServers JSON
 ```
 
-| MCP 工具 / 资源 | 功能说明 |
+| MCP 能力原语 | 功能说明 |
 |---|---|
 | `get_usage_summary` | 查询指定时间窗（今日/本周/本月/7天/30天/全部）汇总、缓存命中率、5h P90、月末预测与订阅 ROI |
 | `diagnose_costs` | 识别长上下文膨胀会话（`high`/`med`）、低缓存命中率高消费模型、预算预警与优化建议 |
+| `simulate_model_savings` | 评估将轻量短回复轮次从旗舰模型（如 Opus / GPT-5 / Pro）切至快小模型可省金额 |
 | `query_usage_turns` | 按日期、Agent、工作区或会话反查单轮调用 Token 与逐轮估算花费 |
 | `manage_usage_config` | 读取/更新月预算、订阅月费、看板展示名称或触发 LiteLLM 单价库更新 |
 | `render_usage_card_svg` | 直接生成 840×400 浅/深色、中/英文 SVG 战报卡片 |
-| `usage://summary/month` · `usage://diagnostics` · `usage://config` | 只读 MCP Resources（本月汇总 / 诊断报告 / 本机配置） |
+| Prompts：`weekly-cost-review` · `bloat-audit` · `plan-roi-audit` | 开箱即用的周期复盘、膨胀体检与 ROI 评估斜杠模板 |
+| Resources：`usage://summary/month` · `usage://diagnostics` · `usage://config` | 只读 MCP Resources（本月汇总 / 诊断报告 / 本机配置） |
 
 ---
 
 ## CLI 命令行用法
 
 ```bash
-agent-usage                    # 启动 Web 看板（默认 http://127.0.0.1:8765）
+agent-usage                    # 启动 Web 看板（http://127.0.0.1:8765，含「AI 诊断」抽屉与 HTTP /mcp）
 agent-usage --mcp              # 启动零依赖 stdio MCP Server
-agent-usage --mcp-config       # 输出 Claude Code / Codex / Cursor / Antigravity 接入配置（支持 --json）
-agent-usage --summary          # 终端打印本月摘要（含 5h 窗口与 ROI）
-agent-usage --summary --json   # 输出结构化 JSON 摘要
-agent-usage --statusline       # 单行紧凑摘要（如 ⚡ 220.82M · ~$412.94，适合壳提示符或 Agent 状态栏）
+agent-usage --setup mcp        # 一键接入 Claude Code / Codex / Cursor / Antigravity（支持 --dry-run / --uninstall）
+agent-usage --mcp-config       # 输出各端 MCP 接入配置（支持 --json）
+agent-usage --summary          # 终端打印本月摘要（支持 --json 或 --format md 输出审计简报）
+agent-usage --savings          # 评估轻量轮次模型路由省钱空间（支持 --json / --format md）
+agent-usage --ask "..."        # 自然语言问答（自动识别 OpenAI / Anthropic / 本地 Ollama，无 Key 时自动离线分析）
+agent-usage --check --p90-pct 90 --budget-pct 90  # 超限返回退出码 2，适合 Cron 或 Stop Hook
+agent-usage --statusline       # 单行紧凑摘要（如 ⚡ 220.82M · ~$412.94）
 agent-usage --update-pricing   # 从 LiteLLM 公开价格库刷新本地单价缓存
-agent-usage --diag --rebuild   # 重建 SQLite 索引缓存并检查本机识别到的数据源（支持 --json）
-agent-usage --daemon           # 后台守护进程运行（POSIX）
-agent-usage --status           # 查看后台运行状态
-agent-usage --stop             # 停止后台服务
+agent-usage --diag --rebuild   # 重建 SQLite 索引缓存并检查数据源（支持 --json）
+agent-usage --daemon           # 后台守护进程运行（POSIX），配合 --status / --stop 管理
 ```
 
 ---

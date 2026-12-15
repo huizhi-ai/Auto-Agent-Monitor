@@ -33,31 +33,36 @@ Verify the binary works and inspect detected local sources:
 ~/.local/bin/agent-usage --diag --json
 ```
 
-## 2. Connect via MCP (`agent-usage --mcp`)
+## 2. Connect via MCP (`agent-usage --mcp`) or `--setup`
 
-Print client-specific MCP commands and `mcpServers` JSON:
+Safely wire `agent-usage` into local coding agents in one command (creates `.bak` backups and supports `--dry-run` / `--uninstall`):
 
 ```bash
-agent-usage --mcp-config --json
+agent-usage --setup mcp --dry-run
+agent-usage --setup mcp --target auto
+# Optional for Claude Code statusline & non-blocking Stop budget check hook:
+agent-usage --setup statusline && agent-usage --setup hook
 ```
 
-Typical registrations:
+Or print manual snippets (`agent-usage --mcp-config --json`):
 - **Claude Code**: `claude mcp add agent-usage -- <resolved-bin> --mcp`
 - **Codex CLI**: `codex mcp add agent-usage -- <resolved-bin> --mcp`
-- **Cursor / Claude Desktop / Antigravity / Cherry Studio**: add `mcp_servers_json` (`command` + `args: ["--mcp"]`).
+- **Cursor / Claude Desktop / Antigravity / Cherry Studio**: add `mcp_servers_json` (`command` + `args: ["--mcp"]`) or connect to `http://127.0.0.1:8765/mcp` while the dashboard runs.
 
-## 3. MCP Tools & CLI Equivalents
+## 3. MCP Tools, Prompts & CLI Equivalents
 
-Prefer calling MCP tools when `agent-usage` is registered; otherwise call the CLI JSON commands directly.
+Prefer calling MCP tools when `agent-usage` is registered; otherwise call the CLI commands directly.
 
-| Goal | MCP Tool / Resource | CLI Equivalent |
+| Goal | MCP Tool / Prompt / Resource | CLI Equivalent |
 |---|---|---|
 | Totals, 5h P90 pace, burn projection, ROI | `get_usage_summary` (`usage://summary/month`) | `agent-usage --summary --json -r month` |
-| Bloat sessions, low-cache models, warnings | `diagnose_costs` (`usage://diagnostics`) | `agent-usage --summary --json` |
+| Bloat sessions, low-cache models, warnings | `diagnose_costs` (`usage://diagnostics`, prompt `bloat-audit`) | `agent-usage --summary --format md` |
+| Simulate lightweight-turn model routing savings | `simulate_model_savings` (prompt `plan-roi-audit`) | `agent-usage --savings --json` |
 | Drill down individual turns | `query_usage_turns` | Web `/api/events` |
 | Read/set monthly budget, subscriptions, pricing | `manage_usage_config` (`usage://config`) | `agent-usage --update-pricing` |
 | Generate 840x400 SVG summary card | `render_usage_card_svg` | Web `/api/share.svg` |
-| Start Web Dashboard (`127.0.0.1:8765`) | — | `agent-usage` (or `--daemon`) |
+| Weekly review prompt / budget guard exit code | Prompt `weekly-cost-review` | `agent-usage --check --p90-pct 90` |
+| Start Web Dashboard (`127.0.0.1:8765` + HTTP `/mcp`) | — | `agent-usage` (or `--daemon`) |
 
 ## 4. Interpreting Metrics for Users
 

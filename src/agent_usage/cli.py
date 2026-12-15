@@ -11,6 +11,7 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
+from .advisor import ask_usage_assistant, build_audit_markdown, evaluate_budget_check, simulate_model_savings
 from .aggregator import aggregate_events, compute_detected_agents
 from .config import (
     AGENT_LABELS,
@@ -29,6 +30,7 @@ from .config import (
 from .mcp import build_mcp_client_configs, serve_mcp_stdio
 from .parsers import load_all_events_cached
 from .server import launch_web_dashboard
+from .setup import setup_claude_integration, setup_mcp_clients
 
 
 def _is_pid_alive(pid: int) -> bool:
@@ -132,10 +134,22 @@ def main(argv: list[str] | None = None):
     parser.add_argument("-a", "--agent", choices=AGENT_ORDER, help="Filter by agent")
     parser.add_argument("-w", "--web", action="store_true", help="Launch Web Dashboard (default action)")
     parser.add_argument("--summary", action="store_true", help="Print usage summary in terminal")
-    parser.add_argument("--json", action="store_true", help="Output summary/diagnostics/mcp-config as JSON")
+    parser.add_argument("--json", action="store_true", help="Output summary/diagnostics/mcp-config/check as JSON")
+    parser.add_argument("--format", choices=["text", "json", "md"], help="Output format for --summary or --savings")
     parser.add_argument("--statusline", action="store_true", help="Print compact 1-line summary for shell/agent statuslines")
+    parser.add_argument("--savings", action="store_true", help="Simulate lightweight-turn model routing savings")
+    parser.add_argument("--check", action="store_true", help="Exit 2 when budget, 5h P90, or cost thresholds are exceeded")
+    parser.add_argument("--budget-pct", type=float, default=None, help="Monthly budget percentage alert threshold for --check")
+    parser.add_argument("--p90-pct", type=float, default=None, help="5-hour P90 percentage alert threshold for --check")
+    parser.add_argument("--cost-usd", type=float, default=None, help="Spend USD alert threshold for --check")
+    parser.add_argument("--quiet", action="store_true", help="Only print warnings when --check detects an alert")
+    parser.add_argument("--ask", metavar="QUESTION", help="Ask the built-in AI/offline cost assistant about your usage")
     parser.add_argument("--mcp", action="store_true", help="Run zero-dependency MCP server over stdio")
     parser.add_argument("--mcp-config", action="store_true", help="Print ready-to-use MCP configuration for AI coding agents")
+    parser.add_argument("--setup", choices=["mcp", "statusline", "hook"], help="Safely wire agent-usage into local coding agent configs")
+    parser.add_argument("--target", default="auto", choices=["auto", "claude", "codex", "cursor", "antigravity", "all"], help="Target client for --setup mcp")
+    parser.add_argument("--dry-run", action="store_true", help="Preview --setup changes without writing files")
+    parser.add_argument("--uninstall", action="store_true", help="Remove integration configured by --setup")
     parser.add_argument("--diag", action="store_true", help="Show detected agents, turn counts, and load timing")
     parser.add_argument("--rebuild", action="store_true", help="Ignore SQLite index cache and rebuild all local logs")
     parser.add_argument("--update-pricing", action="store_true", help="Fetch latest LiteLLM public pricing table into local cache")
@@ -220,9 +234,25 @@ def main(argv: list[str] | None = None):
         serve_mcp_stdio(args.db)
         return
 
+    if args.setup:
+        results = (
+            setup_mcp_clients(target=args.target, uninstall=args.uninstall, dry_run=args.dry_run)
+            if args.setup == "mcp"
+            else [setup_claude_integration(args.setup, uninstall=args.uninstall, dry_run=args.dry_run)]
+        )
+        if args.json or args.format == "json":
+            print(json.dumps({"setup": args.setup, "dry_run": args.dry_run, "results": results}, ensure_ascii=False, indent=2))
+        else:
+            prefix = "[dry-run] " if args.dry_run else ""
+            for r in results:
+                extra = f" ({r['detail']})" if r.get("detail") else ""
+                print(f"{prefix}{r['target']:<14} -> {r['status']:<16} {r['path']}{extra}")
+        return
+
     if args.mcp_config:
         cfg_out = build_mcp_client_configs()
-        if args.json:
+        cfg_out["streamable_http_url"] = f"http://127.0.0.1:{args.port}/mcp"
+        if args.json or args.format == "json":
             print(json.dumps(cfg_out, ensure_ascii=False, indent=2))
             return
         print("Claude Code:")
@@ -231,6 +261,55 @@ def main(argv: list[str] | None = None):
         print(f"  {cfg_out['codex_cli']}")
         print("\nCursor / Antigravity / Claude Desktop (mcpServers JSON):")
         print(json.dumps(cfg_out["mcp_servers_json"], ensure_ascii=False, indent=2))
+        print(f"\nStreamable HTTP MCP (when Web Dashboard runs): {cfg_out['streamable_http_url']}")
+        return
+
+    if args.check:
+        res = evaluate_budget_check(
+            args.db,
+            budget_pct_thresh=args.budget_pct,
+            p90_pct_thresh=args.p90_pct,
+            cost_usd_thresh=args.cost_usd,
+            preset=args.range,
+            agent_filter=args.agent,
+        )
+        if args.json or args.format == "json":
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        elif res["alerts"]:
+            for alert in res["alerts"]:
+                print(f"⚠ agent-usage: {alert}", file=sys.stderr if args.quiet else sys.stdout)
+        elif not args.quiet:
+            print(f"✓ OK [{res['window_label']}]: ${res['est_cost_usd']:.2f} ({fmt_kmb(res['total_tokens'])})")
+        if not res["ok"]:
+            sys.exit(2)
+        return
+
+    if args.savings:
+        evs, _, _, _ = load_all_events_cached(args.db, force_refresh=args.rebuild)
+        ts_idx = [e[0] for e in evs]
+        cfg = load_config()
+        sav = simulate_model_savings(evs, ts_idx, cfg.get("model_rates") or {}, args.range, args.start_date, args.end_date, args.agent)
+        if args.json or args.format == "json":
+            print(json.dumps(sav, ensure_ascii=False, indent=2))
+        elif args.format == "md":
+            print(f"## Model Routing Savings [{sav['window_label']}]\n")
+            print(f"- **Est. Savings**: `${sav['est_savings_usd']:.2f}` ({sav['total_candidate_turns']}/{sav['window_turns']} turns, {sav['candidate_pct_of_turns']}%)")
+            for rec in sav["recommendations"]:
+                print(f"- `{rec['from_model']}` -> `{rec['to_model']}` ({rec['candidate_turns']} turns): save `${rec['est_savings_usd']:.2f}`")
+        else:
+            print(f"⚡ Routing Savings [{sav['window_label']}]: ~${sav['est_savings_usd']:.2f} ({sav['total_candidate_turns']}/{sav['window_turns']} lightweight turns)")
+            for rec in sav["recommendations"]:
+                print(f"  - {rec['agent_label']}: {rec['from_model']} -> {rec['to_model']} ({rec['candidate_turns']} turns) · save ~${rec['est_savings_usd']:.2f}")
+            if not sav["recommendations"]:
+                print("  (no significant routing savings candidates in this window)")
+        return
+
+    if args.ask:
+        res = ask_usage_assistant(args.ask, args.db, args.range, args.agent)
+        if args.json or args.format == "json":
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(f"[{res['provider']} · {res['model']}]\n{res['answer']}")
         return
 
     if args.diag:
@@ -292,9 +371,12 @@ def main(argv: list[str] | None = None):
         _print_statusline(args.db, args.range, args.agent)
         return
 
-    if args.summary or args.json:
+    if args.summary or args.json or args.format in ("json", "md"):
+        if args.format == "md":
+            print(build_audit_markdown(args.db, args.range, args.start_date, args.end_date, args.agent), end="")
+            return
         d = build_summary_payload(args.db, args.range, args.start_date, args.end_date, args.agent)
-        _print_summary(d, as_json=args.json)
+        _print_summary(d, as_json=(args.json or args.format == "json"))
         return
 
     launch_web_dashboard(args.db, port=args.port, open_browser=not args.no_open, background=False)

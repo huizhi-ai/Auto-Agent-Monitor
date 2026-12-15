@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.huizhi-ai/agent-usage",
+  "title": "agent-usage",
+  "description": "Zero-dependency local-first token usage, cost diagnostics, 5h P90 burst pace, and subscription ROI tracker across 9 AI coding agents.",
+  "repository": {
+    "url": "https://github.com/huizhi-ai/agent-usage",
+    "source": "github"
+  },
+  "version": "0.6.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "agent-usage",
+      "version": "0.6.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
