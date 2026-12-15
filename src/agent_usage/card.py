@@ -91,7 +91,7 @@ def render_share_svg(d: dict, theme: str = "light", lang: str = "en", agent_filt
         )
 
     hm_title = "近 28 周活跃热力图" if zh else "28-Week Activity Heatmap"
-    footer_txt = "github.com/jinjunlee/convergentai-agent-usage · Generated locally"
+    footer_txt = "github.com/huizhi-ai/agent-usage · Generated locally"
 
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="840" height="400" viewBox="0 0 840 400" role="img" aria-label="{title_txt}">
   <style>
@@ -128,5 +128,5 @@ def render_share_svg(d: dict, theme: str = "light", lang: str = "en", agent_filt
 
   <line x1="32" y1="354" x2="808" y2="354" stroke="{border}"/>
   <text x="32" y="378" font-size="11.5" fill="{muted}">{footer_txt}</text>
-  <text x="808" y="378" font-size="11.5" fill="{muted}" text-anchor="end">convergentai-agent-usage</text>
+  <text x="808" y="378" font-size="11.5" fill="{muted}" text-anchor="end">agent-usage</text>
 </svg>'''
