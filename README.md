@@ -10,7 +10,11 @@
 [![MCP Ready](https://img.shields.io/badge/MCP-stdio%20JSON--RPC-8b5cf6?style=flat-square)](src/agent_usage/mcp.py)
 [![License: MIT](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
 
-[AI-Native Quick Start](#ai-native-quick-start) · [Screenshots](#screenshots) · [Supported Sources](#supported-data-sources) · [MCP Server](#mcp-server) · [CLI Usage](#cli-usage) · [中文文档](#中文说明)
+**English** · [简体中文 (README.zh-CN.md)](README.zh-CN.md) · [页内中文速览](#中文说明)
+
+<br />
+
+[AI-Native Quick Start](#ai-native-quick-start) · [Screenshots](#screenshots) · [Supported Sources](#supported-data-sources) · [MCP Server](#mcp-server) · [CLI Usage](#cli-usage)
 
 <br />
 
@@ -214,33 +218,49 @@ python3 -m unittest discover -s tests -v
 
 ## 中文说明
 
-**`agent-usage`**（[Huizhi AI](https://github.com/huizhi-ai) 开源）是一个用纯 Python（`>= 3.9`）标准库编写的本地 AI Coding Agent 用量、账单、缓存效率与成本诊断平台——零第三方依赖、默认 100% 离线运行、自带 stdio MCP Server 与 Agent Skill。
+> 完整图文版中文主页请看：[**README.zh-CN.md（含截图展示与全量文档）**](README.zh-CN.md)
 
-### AI-Native 用法：直接丢给你的 AI 编程助手
+**`agent-usage`**（[Huizhi AI](https://github.com/huizhi-ai) 开源）是一款纯 Python（`>= 3.9`）标准库构建的本地 AI Coding Agent 用量、账单、缓存效率与成本诊断工具——**零第三方依赖**、**默认 100% 离线运行**、原生内置 **stdio MCP Server** 与 **Agent Skill**。
 
-不需要记安装命令，把下面这句话发给 **Claude Code / Codex / Cursor / Antigravity / OpenClaw / Hermes**：
+### 核心能力一览
+- **自动识别本机已用端**：自动发现本机真实存在的 Agent 日志与代理库，仅显示已使用的端（超过 4 个端时顶栏自动切换为下拉筛选，不换行撑爆）。
+- **9 个本地数据源全覆盖**：Claude Code、Codex CLI、Cursor / Grok Build、Antigravity、Gemini CLI、Devin CLI/桌面端、OpenClaw、Hermes Agent、CC-Switch 代理（`proxy` 记录自动与原生日志去重）。
+- **深度成本与效率分析**：
+  - **5 小时滚动窗口 & 个人 P90 预警**：实时监控突发用量水位与重置倒计时
+  - **订阅套餐 ROI**：结合订阅月费自动核算等效 API 价值与回本倍数
+  - **长上下文膨胀诊断**：标出高轮次且平均单轮上下文过大的会话，辅助及时压缩或重开
+  - **Git Worktree 自动归并 & 一键导出 SVG 卡片**（`/api/share.svg`，支持深浅色与中英双语）
 
+### AI-Native 用法（推荐：让 Agent 自己装并查询）
+直接把下面这句话发给 **Claude Code / Codex / Cursor / Antigravity / OpenClaw / Hermes**：
 ```text
 安装 https://github.com/huizhi-ai/agent-usage（按仓库里的 SKILL.md），接好 MCP 服务（agent-usage --mcp），然后告诉我这个月花了多少 token、哪几个会话最烧钱。
 ```
+或直接安装技能：`npx skills add huizhi-ai/agent-usage`
 
-### 一键安装与启动（Mac / Linux，无需 `uv` / `pipx` / PyPI）
-
+### 命令行安装与卸载（无需 `uv` / `pipx` / PyPI）
 ```bash
+# Mac / Linux 一键安装并打开看板（仅需 Python >= 3.9）
 curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh && ~/.local/bin/agent-usage
-```
 
-如果网络不便直连 `raw.githubusercontent.com`，也可直接克隆后本地安装：
-
-```bash
+# 离线 / 内网环境克隆安装
 git clone --depth 1 https://github.com/huizhi-ai/agent-usage.git && cd agent-usage && sh install.sh --local && ~/.local/bin/agent-usage
+
+# 卸载
+curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh -s -- --uninstall
 ```
 
-安装后运行 `agent-usage` 启动看板，或 `agent-usage --mcp-config` 一键查看当前机器的 MCP 接入配置。
+### 常用 CLI 与 MCP 能力
 
-- **自动识别本机已用端**：仅展示本机真实存在记录的端；超过 4 个端时顶栏自动收敛为下拉菜单，绝不换行撑爆。
-- **插件化 Adapter + SQLite 索引**：内置 9 个数据源适配（Claude Code、Codex、Cursor/Grok、Antigravity、Gemini CLI、Devin、OpenClaw、Hermes Agent、CC-Switch 代理），增量写入 `~/.cache/agent-usage/index.sqlite`。
-- **深度决策与分享指标**：支持 **5 小时窗口与个人 P90 燃烧监控**、**月预算与订阅回本率（ROI）**、**长上下文膨胀提醒**、**SSE 实时跳数**、**一键导出分享 SVG 卡片**，以及 **`--update-pricing` 按需更新 LiteLLM 最新公开价目**。
+| 命令 / MCP 工具 | 用途说明 |
+|---|---|
+| `agent-usage` / `--daemon` / `--stop` | 启动本地 Web 看板（`127.0.0.1:8765`）及后台守护进程管理 |
+| `agent-usage --mcp` | 启动零依赖 stdio MCP Server（提供 `get_usage_summary`、`diagnose_costs`、`query_usage_turns`、`manage_usage_config`、`render_usage_card_svg` 与 3 个只读资源） |
+| `agent-usage --mcp-config` | 打印适用于 Claude Code、Codex、Cursor、Antigravity 等客户端的 MCP 接入配置 |
+| `agent-usage --summary` / `--json` / `--statusline` | 终端打印本月摘要、JSON 导出或单行状态栏输出 |
+| `agent-usage --diag --rebuild` / `--update-pricing` | 重建 `~/.cache/agent-usage/index.sqlite` 索引缓存，或按需同步 LiteLLM 最新单价 |
+
+> 更多配置文件说明（`~/.config/agent-usage/config.json`）、数据源目录对照表、截图与扩展新 Adapter 指南，请阅读完整中文文档：[**README.zh-CN.md**](README.zh-CN.md)。
 
 ## License
 

@@ -1,0 +1,225 @@
+<div align="center">
+
+# ⚡ agent-usage
+
+**纯 Python 标准库、零第三方依赖、本地优先的 AI Coding Agent 用量看板、CLI 与 MCP Server——统一追踪 Token 消耗、缓存命中率、5 小时窗口配额节奏、订阅回本率（ROI）与长上下文膨胀诊断。**
+
+[![Huizhi AI](https://img.shields.io/badge/by-Huizhi%20AI-18181b?style=flat-square)](https://github.com/huizhi-ai)
+[![Python 3.9+](https://img.shields.io/badge/python-%3E%3D3.9-3b82f6?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20stdlib%20only-10b981?style=flat-square)](pyproject.toml)
+[![MCP Ready](https://img.shields.io/badge/MCP-stdio%20JSON--RPC-8b5cf6?style=flat-square)](src/agent_usage/mcp.py)
+[![License: MIT](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
+
+[English](README.md) · **简体中文**
+
+[AI-Native 上手](#ai-native-快速开始) · [界面截图](#界面截图) · [支持的数据源](#支持的数据源) · [MCP 服务](#mcp-server) · [命令行大全](#cli-命令行用法) · [配置文件](#配置文件)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-overview-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-overview-light.png" />
+  <img alt="agent-usage Bento 总览与 53 周活跃热力图" src="docs/screenshots/hero-overview-light.png" width="100%" />
+</picture>
+
+*自动识别本机已使用的 Agent 并生成 Bento 卡片、5 小时滚动 P90 燃烧上限、月预算与订阅回本率（ROI）以及 53 周热力图——本地 `http://127.0.0.1:8765` 秒开，SQLite 查询延迟约 ~20ms。*
+
+</div>
+
+---
+
+## 核心特性
+
+- **纯 Python 标准库（`>= 3.9`）**：零第三方 pip 依赖、无需 Node 构建、无需 Docker、无需云端数据库。
+- **自动识别本机已用端**：自动扫描 **9 类主流本地 Agent 日志与代理数据库**，仅展示本机真实存在记录的端；超过 4 个端时顶栏自动收敛为下拉菜单，绝不换行撑爆。
+- **原生 AI-Native 设计**：内置零依赖 **stdio MCP Server**（`agent-usage --mcp`）、一键输出配置（`--mcp-config`）、标准 [`SKILL.md`](SKILL.md) 与 [`llms.txt`](llms.txt)，让你的 AI 编程助手自己安装、诊断并回答用量问题。
+- **SQLite 增量索引（`index.sqlite`）**：增量解析本地文件与数据库并写入轻量 SQLite 索引，告别每次打开重复扫全量历史日志；支持 `/api/stream` SSE 实时刷新。
+- **100% 本地与隐私安全**：数据默认只在本地 `127.0.0.1` 读取分析，提示词、代码和对话内容绝不出本机（仅在手动执行 `--update-pricing` 时请求 LiteLLM 公开模型单价表）。
+- **面向决策的深度成本洞察**：
+  - **5 小时滚动窗口与个人 P90 燃烧监控**：自动按历史 5 小时窗口校准你的 P90 峰值线，实时展示剩余重置倒计时与 15 分钟消费速率
+  - **订阅套餐回本率（ROI）**：填写月费（如 Claude `$100`、Codex `$20`）即可算出对应等效 API 价值与回本倍数（如 `3.8x`）
+  - **长上下文膨胀诊断**：自动标出高轮次且平均单轮上下文过大的会话（`>= 80K` 中等 / `>= 120K` 严重），提醒及时 `/compact` 或新开会话止损
+  - **Git Worktree 自动合并**：把 Antigravity / Cursor / Git 多分支 worktree 目录自动归并到同一个逻辑项目下排行
+  - **一键分享 SVG 战报卡片**：支持浅/深主题、中/英双语的 840×400 `/api/share.svg` 卡片
+
+---
+
+## AI-Native 快速开始
+
+### 方式一：直接丢给你的 AI 编程助手（零手动配置）
+不用自己折腾命令，直接把下面这句话发给 **Claude Code**、**Codex**、**Cursor**、**Antigravity**、**OpenClaw** 或 **Hermes**：
+
+```text
+安装 https://github.com/huizhi-ai/agent-usage（按仓库里的 SKILL.md），接好 MCP 服务（agent-usage --mcp），然后告诉我这个月花了多少 token、哪几个会话最烧钱。
+```
+
+或直接通过 Agent Skills 安装技能：
+```bash
+npx skills add huizhi-ai/agent-usage
+```
+
+### 方式二：Mac / Linux 一键安装并启动（仅需系统自带 Python `>= 3.9`）
+无需 `uv`、`pipx`、`pip` 或 PyPI 网络，命令全程无 `$` 符号（避免被聊天软件吞字符）：
+```bash
+curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh && ~/.local/bin/agent-usage
+```
+默认安装到 `~/.local/bin/agent-usage`（后续可重跑更新）；完整卸载：
+```bash
+curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh -s -- --uninstall
+```
+
+### 方式三：使用 `uvx` / `pipx` / 源码离线运行
+```bash
+# 使用 uvx 免安装运行
+uvx --from git+https://github.com/huizhi-ai/agent-usage.git agent-usage
+
+# 使用 pipx 持久安装
+pipx install git+https://github.com/huizhi-ai/agent-usage.git
+agent-usage
+
+# 克隆仓库本地安装或直接运行（适合内网/离线环境）
+git clone --depth 1 https://github.com/huizhi-ai/agent-usage.git
+cd agent-usage
+PYTHONPATH=src python3 -m agent_usage
+# 或本地安装到 ~/.local/bin/agent-usage：
+sh install.sh --local && ~/.local/bin/agent-usage
+```
+
+---
+
+## 界面截图
+
+### 暗色模式：30 天多模型趋势、24 小时活跃分布与模型费用拆解
+<p align="center">
+  <img alt="暗色模式多模型日趋势、24 小时分布与模型拆解" src="docs/screenshots/analytics-dark.png" width="100%" />
+</p>
+
+### 浅色模式：Worktree 归并排行、长上下文膨胀标记与实时调用明细表
+<p align="center">
+  <img alt="工作区合并排行、长上下文膨胀标记与调用明细表" src="docs/screenshots/diagnostics-light.png" width="100%" />
+</p>
+
+### 一键导出双色矢量 SVG 战报卡片（`/api/share.svg`）
+可在 Web 看板点击分享导出，也可由 AI Agent 调用 `render_usage_card_svg` 工具直接生成（支持深浅色与中英文）：
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img alt="浅色主题 SVG 分享卡片" src="docs/screenshots/share-card-light.svg" width="100%" />
+      <br /><sub><b>浅色主题 SVG 卡片</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img alt="深色主题 SVG 分享卡片" src="docs/screenshots/share-card-dark.svg" width="100%" />
+      <br /><sub><b>深色主题 SVG 卡片</b></sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>对比查看浅色 / 暗色总览 Bento 首页</b></summary>
+<br />
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img alt="浅色总览视图" src="docs/screenshots/hero-overview-light.png" width="100%" />
+      <br /><sub><b>浅色总览（Light Overview）</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img alt="暗色总览视图" src="docs/screenshots/hero-overview-dark.png" width="100%" />
+      <br /><sub><b>暗色总览（Dark Overview）</b></sub>
+    </td>
+  </tr>
+</table>
+</details>
+
+---
+
+## 支持的数据源
+
+| Agent / 来源 | 本机数据位置 | Token 计量方式 |
+|---|---|---|
+| **Claude Code** | `~/.claude/projects/**/*.jsonl` | 原生实测（Measured） |
+| **Codex CLI** | `~/.codex/sessions/**/*.jsonl` 与 `state_5.sqlite` | 原生实测（Measured） |
+| **Cursor / Grok Build** | `~/.cursor/projects/`、`~/.grok/`、`state.vscdb`（macOS/Linux/Win） | 实测 + 字符估算兜底 |
+| **Antigravity** | `~/.gemini/antigravity/brain/`、`conversation_summaries.db` | 实测 + 字符估算兜底 |
+| **Gemini CLI** | `~/.gemini/tmp/*/chats/*.json[l]`（支持 `$GEMINI_CLI_HOME`） | 原生实测（Measured） |
+| **Devin CLI / 桌面端** | `~/.local/share/devin/cli/sessions.db`（按消息 ID 增量去重） | 原生实测（Measured） |
+| **OpenClaw** | `~/.openclaw/agents/*/sessions/*.jsonl`（支持 `$SESSIONS_DIR`） | 原生实测（Measured） |
+| **Hermes Agent** | `~/.hermes/state.db` 与 `profiles/*/state.db` | 原生实测（Measured） |
+| **CC-Switch API 代理** | `~/.cc-switch/cc-switch.db`（`data_source = 'proxy'`，自动与原生日志去重） | 原生实测（Measured） |
+
+---
+
+## MCP Server
+
+内置纯标准库 JSON-RPC 2.0 stdio MCP 服务（`agent-usage --mcp`），同时兼容换行 JSON 与 `Content-Length` 两种传输协议。运行下面命令可自动检测本机可执行路径并打印各客户端配置：
+
+```bash
+agent-usage --mcp-config
+```
+
+| MCP 工具 / 资源 | 功能说明 |
+|---|---|
+| `get_usage_summary` | 查询指定时间窗（今日/本周/本月/7天/30天/全部）汇总、缓存命中率、5h P90、月末预测与订阅 ROI |
+| `diagnose_costs` | 识别长上下文膨胀会话（`high`/`med`）、低缓存命中率高消费模型、预算预警与优化建议 |
+| `query_usage_turns` | 按日期、Agent、工作区或会话反查单轮调用 Token 与逐轮估算花费 |
+| `manage_usage_config` | 读取/更新月预算、订阅月费、看板展示名称或触发 LiteLLM 单价库更新 |
+| `render_usage_card_svg` | 直接生成 840×400 浅/深色、中/英文 SVG 战报卡片 |
+| `usage://summary/month` · `usage://diagnostics` · `usage://config` | 只读 MCP Resources（本月汇总 / 诊断报告 / 本机配置） |
+
+---
+
+## CLI 命令行用法
+
+```bash
+agent-usage                    # 启动 Web 看板（默认 http://127.0.0.1:8765）
+agent-usage --mcp              # 启动零依赖 stdio MCP Server
+agent-usage --mcp-config       # 输出 Claude Code / Codex / Cursor / Antigravity 接入配置（支持 --json）
+agent-usage --summary          # 终端打印本月摘要（含 5h 窗口与 ROI）
+agent-usage --summary --json   # 输出结构化 JSON 摘要
+agent-usage --statusline       # 单行紧凑摘要（如 ⚡ 220.82M · ~$412.94，适合壳提示符或 Agent 状态栏）
+agent-usage --update-pricing   # 从 LiteLLM 公开价格库刷新本地单价缓存
+agent-usage --diag --rebuild   # 重建 SQLite 索引缓存并检查本机识别到的数据源（支持 --json）
+agent-usage --daemon           # 后台守护进程运行（POSIX）
+agent-usage --status           # 查看后台运行状态
+agent-usage --stop             # 停止后台服务
+```
+
+---
+
+## 配置文件
+
+配置文件默认路径：`~/.config/agent-usage/config.json`
+
+```json
+{
+  "monthly_budget_usd": 500.0,
+  "merge_worktrees": true,
+  "display_name": "",
+  "subscriptions": {
+    "claude": 100.0,
+    "cursor": 20.0
+  },
+  "model_rates": {
+    "my-custom-model": [1.5, 0.15, 7.5]
+  }
+}
+```
+- `subscriptions`：填入各端订阅月费（美元），前端与 MCP 会自动计算套餐回本率（ROI）。
+- `model_rates`：自定义单价按 `[未缓存输入, 缓存读取, 输出]`（美元 / 1M tokens）配置，优先级高于 LiteLLM 缓存与内置 [`pricing.json`](src/agent_usage/pricing.json)。
+
+---
+
+## 扩展新的 Agent 适配器
+
+只需在 `src/agent_usage/adapters/` 下新增实现 `FileAdapter`（`discover`、`parse`，可选 `load_context`）的模块，在 `adapters/__init__.py` 与 `AGENT_ORDER` 注册，并在 `tests/` 添加脱敏单测夹具即可。
+
+## 运行测试
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## 开源协议
+
+[MIT](LICENSE)

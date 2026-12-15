@@ -142,7 +142,7 @@ copy_tree() {
   stage_dir="$TMP_DIR/staged"
   mkdir -p "$stage_dir"
   cp -R "$src_root/src" "$stage_dir/src"
-  for extra in LICENSE README.md SKILL.md llms.txt pyproject.toml install.sh; do
+  for extra in LICENSE README.md README.zh-CN.md SKILL.md llms.txt pyproject.toml install.sh; do
     if [ -f "$src_root/$extra" ]; then
       cp "$src_root/$extra" "$stage_dir/$extra"
     fi

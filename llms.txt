@@ -26,7 +26,8 @@
 ## Core Modules & Docs
 
 - [SKILL.md](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/SKILL.md): Operational playbook for coding agents installing and querying `agent-usage`.
-- [README.md](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/README.md): Bilingual overview, supported sources, CLI reference, and configuration schema.
+- [README.md](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/README.md): English overview, screenshots, supported sources, MCP tools, CLI reference, and Chinese quick guide.
+- [README.zh-CN.md](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/README.zh-CN.md): Full Simplified Chinese documentation with screenshots and configuration reference.
 - [install.sh](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh): POSIX shell installer (`git` clone or `tar.gz` fallback, writes `~/.local/bin/agent-usage`).
 - [src/agent_usage/mcp.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/mcp.py): Zero-dependency stdio MCP server exposing 5 tools (`get_usage_summary`, `diagnose_costs`, `query_usage_turns`, `manage_usage_config`, `render_usage_card_svg`) and 3 resources (`usage://summary/month`, `usage://diagnostics`, `usage://config`).
 - [src/agent_usage/cli.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/cli.py): CLI entry point (`--mcp`, `--mcp-config`, `--summary --json`, `--diag --json`, `--statusline`, `--update-pricing`, `--daemon`).
