@@ -138,6 +138,8 @@ AGENT_ORDER = [
     "gemini_cli",
     "openclaw",
     "hermes",
+    "cline",
+    "aider",
     "ccswitch",
 ]
 AGENTS = [None] + AGENT_ORDER
@@ -150,6 +152,8 @@ AGENT_LABELS = {
     "gemini_cli": "Gemini CLI",
     "openclaw": "OpenClaw",
     "hermes": "Hermes Agent",
+    "cline": "Cline / Roo Code",
+    "aider": "Aider",
     "ccswitch": "CC-Switch API",
 }
 

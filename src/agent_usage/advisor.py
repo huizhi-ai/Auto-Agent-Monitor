@@ -142,11 +142,15 @@ def evaluate_budget_check(
     cost_usd_thresh: float | None = None,
     preset: str = "month",
     agent_filter: str | None = None,
+    preloaded: tuple[list[tuple], dict[str, str], dict] | None = None,
 ) -> dict[str, Any]:
     """Evaluate usage against budget/P90/cost thresholds for automated hooks & cron alerts."""
-    evs, titles, _, _ = load_all_events_cached(devin_db, force_refresh=False)
+    if preloaded is not None:
+        evs, titles, cfg = preloaded
+    else:
+        evs, titles, _, _ = load_all_events_cached(devin_db, force_refresh=False)
+        cfg = load_config()
     ts_idx = [e[0] for e in evs]
-    cfg = load_config()
     detected = compute_detected_agents(evs)
     d = aggregate_events(evs, ts_idx, titles, preset, None, None, None, agent_filter, None, cfg, None, detected)
 
@@ -186,10 +190,15 @@ def _build_audit_bundle(
     end_str: str | None = None,
     agent_filter: str | None = None,
     cfg: dict | None = None,
+    preloaded: tuple[list[tuple], dict[str, str], dict] | None = None,
 ) -> tuple[dict, dict]:
-    evs, titles, _, _ = load_all_events_cached(devin_db, force_refresh=False)
+    if preloaded is not None:
+        evs, titles, p_cfg = preloaded
+        eff_cfg = cfg if cfg is not None else p_cfg
+    else:
+        evs, titles, _, _ = load_all_events_cached(devin_db, force_refresh=False)
+        eff_cfg = cfg if cfg is not None else load_config()
     ts_idx = [e[0] for e in evs]
-    eff_cfg = cfg if cfg is not None else load_config()
     detected = compute_detected_agents(evs)
     d = aggregate_events(evs, ts_idx, titles, preset, start_str, end_str, None, agent_filter, None, eff_cfg, None, detected)
     sav = simulate_model_savings(evs, ts_idx, eff_cfg.get("model_rates") or {}, preset, start_str, end_str, agent_filter)
@@ -203,9 +212,10 @@ def build_audit_markdown(
     end_str: str | None = None,
     agent_filter: str | None = None,
     bundle: tuple[dict, dict] | None = None,
+    preloaded: tuple[list[tuple], dict[str, str], dict] | None = None,
 ) -> str:
     """Build a compact, paste-ready Markdown report for reports or external AI analysis."""
-    d, sav = bundle if bundle is not None else _build_audit_bundle(devin_db, preset, start_str, end_str, agent_filter)
+    d, sav = bundle if bundle is not None else _build_audit_bundle(devin_db, preset, start_str, end_str, agent_filter, preloaded=preloaded)
     in_tot = int(d["in_tokens"] or 0)
     hit_pct = (d["cache_read_tokens"] / in_tot * 100) if in_tot else 0.0
 
@@ -375,10 +385,11 @@ def ask_usage_assistant(
     agent_filter: str | None = None,
     cfg: dict | None = None,
     bundle: tuple[dict, dict] | None = None,
+    preloaded: tuple[list[tuple], dict[str, str], dict] | None = None,
 ) -> dict[str, Any]:
     """Answer a natural-language question using an available LLM or deterministic offline fallback."""
-    eff_cfg = cfg if cfg is not None else load_config()
-    eff_bundle = bundle if bundle is not None else _build_audit_bundle(devin_db, preset, None, None, agent_filter, eff_cfg)
+    eff_cfg = cfg if cfg is not None else (preloaded[2] if preloaded is not None else load_config())
+    eff_bundle = bundle if bundle is not None else _build_audit_bundle(devin_db, preset, None, None, agent_filter, eff_cfg, preloaded=preloaded)
     d, sav = eff_bundle
     audit_md = build_audit_markdown(devin_db, preset, None, None, agent_filter, bundle=eff_bundle)
     backend = detect_llm_backend(eff_cfg)

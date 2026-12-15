@@ -16,12 +16,15 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from agent_usage.adapters.aider import parse_aider_file
+from agent_usage.adapters.cline import parse_cline_file
 from agent_usage.advisor import (
     ask_usage_assistant,
     build_audit_markdown,
     evaluate_budget_check,
     simulate_model_savings,
 )
+from agent_usage.demo import generate_demo_dataset
 from agent_usage.server import create_server
 from agent_usage.setup import setup_claude_integration, setup_mcp_clients
 
@@ -212,6 +215,28 @@ class TestAdvisorSetupAndHttpMcp(unittest.TestCase):
                         ask = json.loads(resp.read().decode("utf-8"))
                 self.assertTrue(ask["offline_fallback"])
                 self.assertIn("Offline Cost Briefing", ask["answer"])
+
+                # Split static assets served cleanly
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/static/styles.css") as resp:
+                    self.assertIn("--surface", resp.read().decode("utf-8"))
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/static/app.js") as resp:
+                    self.assertIn("openAiAuditModal", resp.read().decode("utf-8"))
+
+                # DNS rebinding & CSRF guards reject external Host / Origin
+                bad_host = urllib.request.Request(f"http://127.0.0.1:{port}/api/data", headers={"Host": "evil.example:8765"})
+                with self.assertRaises(urllib.error.HTTPError) as ctx_h:
+                    urllib.request.urlopen(bad_host)
+                self.assertEqual(ctx_h.exception.code, 403)
+
+                bad_origin = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/config",
+                    data=b"{}",
+                    headers={"Content-Type": "application/json", "Origin": "https://evil.example"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx_o:
+                    urllib.request.urlopen(bad_origin)
+                self.assertEqual(ctx_o.exception.code, 403)
             finally:
                 stop_evt.set()
                 srv.shutdown()
@@ -221,6 +246,8 @@ class TestAdvisorSetupAndHttpMcp(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             env = dict(os.environ)
             env["HOME"] = td
+            env["USERPROFILE"] = td
+            env["PYTHONIOENCODING"] = "utf-8"
             env["XDG_CACHE_HOME"] = f"{td}/.cache"
             env["XDG_CONFIG_HOME"] = f"{td}/.config"
             env["XDG_DATA_HOME"] = f"{td}/.local/share"
@@ -266,6 +293,54 @@ class TestAdvisorSetupAndHttpMcp(unittest.TestCase):
                 text=True, capture_output=True, env=env,
             )
             self.assertEqual(chk_fail.returncode, 2)
+
+            demo_proc = subprocess.run(
+                [sys.executable, "-m", "agent_usage", "--demo", "--summary", "--json"],
+                text=True, capture_output=True, env=env, check=True,
+            )
+            demo_data = json.loads(demo_proc.stdout)
+            self.assertGreater(demo_data["est_cost"], 10.0)
+            self.assertGreaterEqual(len(demo_data["detected_agents"]), 4)
+
+    def test_cline_aider_adapters_and_demo_generator(self):
+        evs, titles, cfg = generate_demo_dataset()
+        self.assertGreater(len(evs), 100)
+        self.assertEqual(cfg["display_name"], "Huizhi AI Demo")
+        self.assertIn("claude:cl-refactor-mcp", titles)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tdir = root / "task-1"
+            tdir.mkdir()
+            (tdir / "task_metadata.json").write_text(
+                json.dumps({"workspace": "/tmp/cline-proj", "model_usage": [{"model_id": "claude-sonnet-4-5"}]}),
+                encoding="utf-8",
+            )
+            ui_f = tdir / "ui_messages.json"
+            ui_f.write_text(
+                json.dumps([
+                    {
+                        "ts": 1797200000000,
+                        "say": "api_req_started",
+                        "text": json.dumps({"tokensIn": 1200, "cacheWrites": 300, "cacheReads": 5000, "tokensOut": 250}),
+                    }
+                ]),
+                encoding="utf-8",
+            )
+            cevs = parse_cline_file(ui_f)
+            self.assertEqual(len(cevs), 1)
+            self.assertEqual(cevs[0][1:8], ("cline", "claude-sonnet-4-5", "task-1", "/tmp/cline-proj", 1500, 5000, 250))
+
+            aider_f = root / ".aider.chat.history.md"
+            aider_f.write_text(
+                "# aider chat started at 2026-12-10 14:00:00\n"
+                "Tokens: 3.6k sent, 217 received. Cost: $0.01 message, $0.01 session.\n",
+                encoding="utf-8",
+            )
+            aevs = parse_aider_file(aider_f)
+            self.assertEqual(len(aevs), 1)
+            self.assertEqual(aevs[0][1:3], ("aider", "aider-chat"))
+            self.assertEqual(aevs[0][5:8], (3600, 0, 217))
 
 
 if __name__ == "__main__":

@@ -12,8 +12,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python-version: ["3.9", "3.11", "3.13"]
+        include:
+          - os: ubuntu-22.04
+            python-version: "3.9"
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: macos-latest
+            python-version: "3.9"
+          - os: macos-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.12"
 
     steps:
       - uses: actions/checkout@v4
@@ -23,17 +34,34 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Syntax and bytecode checks
+      - name: Syntax and bytecode checks (POSIX)
+        if: runner.os != 'Windows'
         run: |
           sh -n install.sh
           python -m compileall -q src
 
+      - name: Bytecode checks (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python -m compileall -q src
+
       - name: Run unit and MCP integration tests
         run: python -m unittest discover -s tests -v
 
-      - name: Smoke test zero-prerequisite installer and CLI
+      - name: Smoke test zero-prerequisite POSIX installer & --demo CLI
+        if: runner.os != 'Windows'
         run: |
           sh install.sh --local --install-dir "$RUNNER_TEMP/au-home" --bin-dir "$RUNNER_TEMP/au-bin"
           "$RUNNER_TEMP/au-bin/agent-usage" --version
+          "$RUNNER_TEMP/au-bin/agent-usage" --demo --summary --json >/dev/null
           "$RUNNER_TEMP/au-bin/agent-usage" --mcp-config --json >/dev/null
           sh install.sh --uninstall --install-dir "$RUNNER_TEMP/au-home" --bin-dir "$RUNNER_TEMP/au-bin"
+
+      - name: Smoke test Windows installer & --demo CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\install.ps1 -Local -InstallDir "$env:RUNNER_TEMP\au-win" -BinDir "$env:RUNNER_TEMP\au-win\bin"
+          & "$env:RUNNER_TEMP\au-win\bin\agent-usage.cmd" --version
+          & "$env:RUNNER_TEMP\au-win\bin\agent-usage.cmd" --demo --summary --json | Out-Null
+          .\install.ps1 -Uninstall -InstallDir "$env:RUNNER_TEMP\au-win" -BinDir "$env:RUNNER_TEMP\au-win\bin"

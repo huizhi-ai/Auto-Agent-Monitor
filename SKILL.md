@@ -1,6 +1,6 @@
 ---
 name: agent-usage
-description: Local-first token usage, cost, 5-hour quota pace, subscription ROI, and context bloat tracker across 9 AI coding agents (Claude Code, Codex CLI, Cursor, Antigravity, Gemini CLI, Devin, OpenClaw, Hermes Agent, CC-Switch). Use when the user asks to install agent-usage, connect its MCP server, check how many tokens or dollars they spent, diagnose expensive or bloated sessions, configure monthly budgets/subscriptions, or generate a shareable SVG usage card.
+description: Local-first token usage, cost, 5-hour quota pace, subscription ROI, and context bloat tracker across 11 AI coding agents (Claude Code, Codex CLI, Cursor, Antigravity, Gemini CLI, Devin, OpenClaw, Hermes Agent, Cline / Roo Code, Aider, CC-Switch). Use when the user asks to install agent-usage, try `--demo`, connect its MCP server, check how many tokens or dollars they spent, diagnose expensive or bloated sessions, configure monthly budgets/subscriptions, or generate a shareable SVG usage card.
 ---
 
 # agent-usage
@@ -17,8 +17,17 @@ agent-usage --version 2>/dev/null || ~/.local/bin/agent-usage --version 2>/dev/n
 
 If missing, install cleanly without `uv`, `pipx`, or PyPI:
 
+- **macOS / Linux**:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh
+```
+- **Windows (PowerShell)**:
+```powershell
+irm https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.ps1 | iex
+```
+- **Zero-log Demo Preview**:
+```bash
+agent-usage --demo --summary --json
 ```
 
 Or if the repository is already cloned locally:
@@ -66,7 +75,7 @@ Prefer calling MCP tools when `agent-usage` is registered; otherwise call the CL
 
 ## 4. Interpreting Metrics for Users
 
-- **Measured vs. Estimated**: Logs from Claude, Codex, Gemini CLI, Devin, OpenClaw, Hermes, and CC-Switch proxy have exact provider token counts (`exact_turns`). Cursor / Antigravity sessions without provider token counts fall back to character-based estimates (`est_turns`). State this distinction if `est_turns > 0`.
+- **Measured vs. Estimated**: Logs from Claude, Codex, Gemini CLI, Devin, OpenClaw, Hermes, Cline/Roo, Aider, and CC-Switch proxy have exact/reported provider token counts (`exact_turns`). Cursor / Antigravity sessions without provider token counts fall back to character-based estimates (`est_turns`). State this distinction if `est_turns > 0`.
 - **Cache Efficiency**: Compute `cache_hit_pct = cache_read_tokens / (in_uncached_tokens + cache_read_tokens) * 100`. Point out `cache_saved_cost_usd` alongside spend.
 - **5-Hour Rolling P90 Pace (`rolling_5h`)**: Compares the last 5 hours of usage against the user's own historical P90 5-hour burst (`p90_pct`). Warn if `p90_pct >= 80`.
 - **Context Bloat (`bloated_sessions`)**: Flagged when average input context per turn reaches `>= 80k` (medium, `>= 50` turns) or `>= 120k` (high, `>= 30` turns). Recommend compacting or starting a fresh session to stop paying repeatedly for stale context.

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .aider import ADAPTER as AIDER_ADAPTER
 from .antigravity import ADAPTER as ANTIGRAVITY_ADAPTER
 from .base import (
     FileAdapter,
@@ -11,6 +12,7 @@ from .base import (
 )
 from .ccswitch import parse_ccswitch_sqlite
 from .claude import ADAPTER as CLAUDE_ADAPTER
+from .cline import ADAPTER as CLINE_ADAPTER
 from .codex import ADAPTER as CODEX_ADAPTER, parse_codex_sqlite
 from .cursor import ADAPTER as CURSOR_ADAPTER, load_cursor_composer_meta
 from .devin import parse_devin_incremental
@@ -25,6 +27,8 @@ FILE_ADAPTERS: list[FileAdapter] = [
     CODEX_ADAPTER,
     GEMINI_CLI_ADAPTER,
     OPENCLAW_ADAPTER,
+    CLINE_ADAPTER,
+    AIDER_ADAPTER,
 ]
 
 __all__ = [

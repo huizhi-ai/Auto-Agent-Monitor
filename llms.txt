@@ -1,17 +1,21 @@
 # agent-usage (by Huizhi AI)
 
-> Zero-dependency, local-first web dashboard, CLI, and stdio MCP server for monitoring AI coding agent token usage, cache efficiency, 5-hour quota pace, subscription ROI, and estimated costs across 9 local agent sources.
+> Zero-dependency, local-first web dashboard, CLI, and stdio MCP server for monitoring AI coding agent token usage, cache efficiency, 5-hour quota pace, subscription ROI, and estimated costs across 11 local agent sources.
 
 - Language/Runtime: Pure Python `>= 3.9` standard library (`dependencies = []`)
 - Organization: https://github.com/huizhi-ai
 - Repository: https://github.com/huizhi-ai/agent-usage
 - Agent Skill Instructions: https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/SKILL.md
 - Zero-Prerequisite Installer (Mac/Linux): https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh
+- Zero-Prerequisite Installer (Windows): https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.ps1
 
 ## Quick Commands for AI Agents
 
-- Install (no `uv`, `pipx`, or PyPI required):
+- Install (Mac/Linux & Windows, no `uv`, `pipx`, or PyPI required):
   `curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh`
+  `irm https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.ps1 | iex`
+- Instant demo preview without local agent logs:
+  `agent-usage --demo` / `agent-usage --demo --summary --json`
 - Install Skill directly (Claude Code / Codex / Cursor / Antigravity):
   `npx skills add huizhi-ai/agent-usage`
 - Inspect or auto-configure MCP & Claude Code statusline/hooks (with `.bak` backups):
@@ -34,6 +38,6 @@
 - [src/agent_usage/mcp.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/mcp.py): Zero-dependency MCP server (stdio & Streamable HTTP `/mcp`) exposing 6 tools (`get_usage_summary`, `diagnose_costs`, `query_usage_turns`, `manage_usage_config`, `render_usage_card_svg`, `simulate_model_savings`), 3 prompts (`weekly-cost-review`, `bloat-audit`, `plan-roi-audit`), and 3 resources (`usage://summary/month`, `usage://diagnostics`, `usage://config`).
 - [src/agent_usage/advisor.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/advisor.py): Lightweight-turn model routing savings simulator, Markdown audit generator, `--check` threshold guard, and zero-dep OpenAI/Anthropic/Ollama Q&A advisor.
 - [src/agent_usage/setup.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/setup.py): Idempotent `--setup mcp / statusline / hook` installer with `.bak` backups and `--dry-run`.
-- [src/agent_usage/cli.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/cli.py): CLI entry point (`--mcp`, `--setup`, `--mcp-config`, `--savings`, `--check`, `--ask`, `--summary`, `--format md|json`, `--diag --json`, `--statusline`, `--update-pricing`, `--daemon`).
+- [cli.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/cli.py): CLI entry point (`--demo`, `--mcp`, `--setup`, `--mcp-config`, `--savings`, `--check`, `--ask`, `--summary`, `--format md|json`, `--diag --json`, `--statusline`, `--update-pricing`, `--daemon`).
 - [src/agent_usage/aggregator.py](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/src/agent_usage/aggregator.py): Event aggregation, P90 5-hour rolling window, subscription ROI, worktree collapsing, and context bloat heuristics.
 - [server.json](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/server.json) & [.claude-plugin/plugin.json](https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/.claude-plugin/plugin.json): Standard MCP Registry and Claude Code plugin manifests.

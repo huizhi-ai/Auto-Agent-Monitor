@@ -58,6 +58,7 @@ def decode_workspace_slug(slug: str) -> str:
         return slug
     parts = clean.split("-")
     cur = Path("/")
+    segs: list[str] = []
     i = 0
     while i < len(parts):
         matched = False
@@ -67,6 +68,7 @@ def decode_workspace_slug(slug: str) -> str:
                 nxt = cur / variant
                 if nxt.exists():
                     cur = nxt
+                    segs.append(variant)
                     i = j
                     matched = True
                     break
@@ -74,8 +76,9 @@ def decode_workspace_slug(slug: str) -> str:
                 break
         if not matched:
             cur = cur / parts[i]
+            segs.append(parts[i])
             i += 1
-    return str(cur)
+    return "/" + "/".join(segs)
 
 
 def canonical_project(wdir: str, merge_worktrees: bool, home_str: str) -> str:

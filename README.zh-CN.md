@@ -32,7 +32,8 @@
 ## 核心特性
 
 - **纯 Python 标准库（`>= 3.9`）**：零第三方 pip 依赖、无需 Node 构建、无需 Docker、无需云端数据库。
-- **自动识别本机已用端**：自动扫描 **9 类主流本地 Agent 日志与代理数据库**，仅展示本机真实存在记录的端；超过 4 个端时顶栏自动收敛为下拉菜单，绝不换行撑爆。
+- **自动识别本机已用端**：自动扫描 **11 类主流本地 Agent 日志与代理数据库**，仅展示本机真实存在记录的端；超过 4 个端时顶栏自动收敛为下拉菜单，绝不换行撑爆。
+- **零日志秒体验（`--demo`）与安全加固**：无本地日志时直接跑 `agent-usage --demo` 体验完整界面与 AI 审计；本地 HTTP 服务默认校检 `Host` / `Origin` 阻断 DNS 重绑定与 CSRF（返回 `403`）。
 - **原生 AI-Native 设计**：内置零依赖 **stdio MCP Server**（`agent-usage --mcp`）、一键输出配置（`--mcp-config`）、标准 [`SKILL.md`](SKILL.md) 与 [`llms.txt`](llms.txt)，让你的 AI 编程助手自己安装、诊断并回答用量问题。
 - **SQLite 增量索引（`index.sqlite`）**：增量解析本地文件与数据库并写入轻量 SQLite 索引，告别每次打开重复扫全量历史日志；支持 `/api/stream` SSE 实时刷新。
 - **100% 本地与隐私安全**：数据默认只在本地 `127.0.0.1` 读取分析，提示词、代码和对话内容绝不出本机（仅在手动执行 `--update-pricing` 时请求 LiteLLM 公开模型单价表）。
@@ -59,20 +60,27 @@
 npx skills add huizhi-ai/agent-usage
 ```
 
-### 方式二：Mac / Linux 一键安装并启动（仅需系统自带 Python `>= 3.9`）
-无需 `uv`、`pipx`、`pip` 或 PyPI 网络，命令全程无 `$` 符号（避免被聊天软件吞字符）：
+### 方式二：一键安装并启动（Mac / Linux / Windows，仅需 Python `>= 3.9`）
+无需 `uv`、`pipx`、`pip` 或 PyPI 网络：
+
+**macOS / Linux：**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh && ~/.local/bin/agent-usage
 ```
-默认安装到 `~/.local/bin/agent-usage`（后续可重跑更新）；完整卸载：
-```bash
-curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh -s -- --uninstall
-```
 
-### 方式三：使用 `uvx` / `pipx` / 源码离线运行
+**Windows (PowerShell)：**
+```powershell
+irm https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.ps1 | iex; agent-usage
+```
+POSIX 默认装入 `~/.local/bin/agent-usage`，Windows 默认装入 `%LOCALAPPDATA%\agent-usage\bin\agent-usage.cmd`；卸载只需附加 `--uninstall`（Windows 加 `-Uninstall`）。
+
+### 方式三：免日志 Demo / `uvx` / 源码离线运行
 ```bash
-# 使用 uvx 免安装运行
-uvx --from git+https://github.com/huizhi-ai/agent-usage.git agent-usage
+# 直接使用内置脱敏演示数据打开完整看板与 AI 诊断（不依赖本机日志）
+agent-usage --demo
+
+# 使用 uvx 免安装体验
+uvx --from git+https://github.com/huizhi-ai/agent-usage.git agent-usage --demo
 
 # 使用 pipx 持久安装
 pipx install git+https://github.com/huizhi-ai/agent-usage.git
@@ -135,6 +143,19 @@ sh install.sh --local && ~/.local/bin/agent-usage
 
 ---
 
+## 对比同类方案
+
+| 对比维度 | **`agent-usage`** | 单端 CLI 计数工具 | Docker / 云端可观测方案 |
+|---|---|---|---|
+| **运行依赖** | 纯 Python `>= 3.9` 标准库（`0` 第三方依赖） | 需 Node / Rust / 多包依赖 | 需 Docker、外部数据库、OTel 或云账号 |
+| **多端覆盖** | **11 类本地 Agent 与代理** 自动识别并去重 | 通常仅覆盖 1–2 个工具 | 需自行挂载代理或接入埋点 |
+| **本地隐私安全** | 数据纯本地读取，`127.0.0.1` 校验 `Host`/`Origin` | 多数本地 | 常需流量中转或云端托管 |
+| **成本诊断深度** | 5h P90 节奏、订阅回本率、上下文膨胀、模型路由省钱模拟 | 仅原始 Token / 费用汇总 | 偏向监控图表，缺少省钱诊断 |
+| **AI-Native 能力** | 原生 stdio + HTTP MCP、`SKILL.md`、`--setup mcp` | 纯 CLI 命令 | 手动对接 API |
+| **零门槛试用** | 内置脱敏 `agent-usage --demo` 一键体验 | 依赖本机已有真实日志 | 需造流或演示环境 |
+
+---
+
 ## 支持的数据源
 
 | Agent / 来源 | 本机数据位置 | Token 计量方式 |
@@ -147,6 +168,8 @@ sh install.sh --local && ~/.local/bin/agent-usage
 | **Devin CLI / 桌面端** | `~/.local/share/devin/cli/sessions.db`（按消息 ID 增量去重） | 原生实测（Measured） |
 | **OpenClaw** | `~/.openclaw/agents/*/sessions/*.jsonl`（支持 `$SESSIONS_DIR`） | 原生实测（Measured） |
 | **Hermes Agent** | `~/.hermes/state.db` 与 `profiles/*/state.db` | 原生实测（Measured） |
+| **Cline / Roo Code** | IDE `globalStorage`（`saoudrizwan.claude-dev` / `rooveterinaryinc.roo-cline`，支持 `$CLINE_TASKS_DIR`） | 原生实测（Measured） |
+| **Aider** | `.aider.chat.history.md`（扫描 `~`、`~/code`、`~/projects`、`~/src` 等，支持 `$AIDER_CHAT_HISTORY_FILE`） | 对话摘要解析（Reported） |
 | **CC-Switch API 代理** | `~/.cc-switch/cc-switch.db`（`data_source = 'proxy'`，自动与原生日志去重） | 原生实测（Measured） |
 
 ---
@@ -179,6 +202,7 @@ agent-usage --mcp-config               # 打印可执行命令与 mcpServers JSO
 
 ```bash
 agent-usage                    # 启动 Web 看板（http://127.0.0.1:8765，含「AI 诊断」抽屉与 HTTP /mcp）
+agent-usage --demo             # 使用内置脱敏示例数据运行看板、--summary 或 --savings（无需本机日志）
 agent-usage --mcp              # 启动零依赖 stdio MCP Server
 agent-usage --setup mcp        # 一键接入 Claude Code / Codex / Cursor / Antigravity（支持 --dry-run / --uninstall）
 agent-usage --mcp-config       # 输出各端 MCP 接入配置（支持 --json）
@@ -219,7 +243,7 @@ agent-usage --daemon           # 后台守护进程运行（POSIX），配合 --
 
 ## 扩展新的 Agent 适配器
 
-只需在 `src/agent_usage/adapters/` 下新增实现 `FileAdapter`（`discover`、`parse`，可选 `load_context`）的模块，在 `adapters/__init__.py` 与 `AGENT_ORDER` 注册，并在 `tests/` 添加脱敏单测夹具即可。
+只需在 `src/agent_usage/adapters/` 下新增实现 `FileAdapter`（`discover`、`parse`，可选 `load_context`）的模块，在 `adapters/__init__.py` 与 `AGENT_ORDER` 注册，并在 `tests/` 添加脱敏单测夹具即可。更多规范与安全/版本信息请见 [CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 运行测试
 

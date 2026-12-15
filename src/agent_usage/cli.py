@@ -27,6 +27,7 @@ from .config import (
     load_config,
     update_pricing_from_litellm,
 )
+from .demo import generate_demo_dataset
 from .mcp import build_mcp_client_configs, serve_mcp_stdio
 from .parsers import load_all_events_cached
 from .server import launch_web_dashboard
@@ -65,10 +66,14 @@ def build_summary_payload(
     start_str: str | None = None,
     end_str: str | None = None,
     agent_filter: str | None = None,
+    preloaded: tuple[list[tuple], dict[str, str], dict] | None = None,
 ) -> dict:
-    evs, titles, _, _ = load_all_events_cached(devin_db, force_refresh=False)
+    if preloaded is not None:
+        evs, titles, cfg = preloaded
+    else:
+        evs, titles, _, _ = load_all_events_cached(devin_db, force_refresh=False)
+        cfg = load_config()
     ts_idx = [e[0] for e in evs]
-    cfg = load_config()
     detected = compute_detected_agents(evs)
     return aggregate_events(evs, ts_idx, titles, preset, start_str, end_str, None, agent_filter, None, cfg, None, detected)
 
@@ -117,8 +122,13 @@ def _print_summary(d: dict, as_json: bool = False):
             print(f"    - {row[0]:<48} {fmt_kmb(row[6]):>8} | ~${row[7]:.2f}")
 
 
-def _print_statusline(devin_db: Path, preset: str, agent_filter: str | None):
-    d = build_summary_payload(devin_db, preset, None, None, agent_filter)
+def _print_statusline(
+    devin_db: Path,
+    preset: str,
+    agent_filter: str | None,
+    preloaded: tuple[list[tuple], dict[str, str], dict] | None = None,
+):
+    d = build_summary_payload(devin_db, preset, None, None, agent_filter, preloaded=preloaded)
     print(f"⚡ {fmt_kmb(d['total_tokens'])} · ~${d['est_cost']:.2f} ({d['label']})")
 
 
@@ -158,8 +168,10 @@ def main(argv: list[str] | None = None):
     parser.add_argument("--stop", action="store_true", help="Stop background daemon")
     parser.add_argument("--port", type=int, default=8765, help="Web port (default: 8765)")
     parser.add_argument("--no-open", action="store_true", help="Do not open browser automatically")
+    parser.add_argument("--demo", action="store_true", help="Run with built-in sanitized synthetic demo dataset (no local logs needed)")
     parser.add_argument("--db", type=Path, default=DEVIN_DB, help="Custom Devin sessions.db path")
     args = parser.parse_args(argv)
+    demo_preloaded = generate_demo_dataset() if args.demo else None
 
     if args.update_pricing:
         try:
@@ -234,6 +246,13 @@ def main(argv: list[str] | None = None):
         serve_mcp_stdio(args.db)
         return
 
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
     if args.setup:
         results = (
             setup_mcp_clients(target=args.target, uninstall=args.uninstall, dry_run=args.dry_run)
@@ -272,6 +291,7 @@ def main(argv: list[str] | None = None):
             cost_usd_thresh=args.cost_usd,
             preset=args.range,
             agent_filter=args.agent,
+            preloaded=demo_preloaded,
         )
         if args.json or args.format == "json":
             print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -285,9 +305,12 @@ def main(argv: list[str] | None = None):
         return
 
     if args.savings:
-        evs, _, _, _ = load_all_events_cached(args.db, force_refresh=args.rebuild)
+        if demo_preloaded is not None:
+            evs, _, cfg = demo_preloaded
+        else:
+            evs, _, _, _ = load_all_events_cached(args.db, force_refresh=args.rebuild)
+            cfg = load_config()
         ts_idx = [e[0] for e in evs]
-        cfg = load_config()
         sav = simulate_model_savings(evs, ts_idx, cfg.get("model_rates") or {}, args.range, args.start_date, args.end_date, args.agent)
         if args.json or args.format == "json":
             print(json.dumps(sav, ensure_ascii=False, indent=2))
@@ -305,7 +328,7 @@ def main(argv: list[str] | None = None):
         return
 
     if args.ask:
-        res = ask_usage_assistant(args.ask, args.db, args.range, args.agent)
+        res = ask_usage_assistant(args.ask, args.db, args.range, args.agent, preloaded=demo_preloaded)
         if args.json or args.format == "json":
             print(json.dumps(res, ensure_ascii=False, indent=2))
         else:
@@ -313,7 +336,11 @@ def main(argv: list[str] | None = None):
         return
 
     if args.diag:
-        evs, titles, ms, _ = load_all_events_cached(args.db, force_refresh=args.rebuild)
+        if demo_preloaded is not None:
+            evs, titles, _ = demo_preloaded
+            ms = 0.0
+        else:
+            evs, titles, ms, _ = load_all_events_cached(args.db, force_refresh=args.rebuild)
         if args.json:
             agents_diag = []
             for ag_key in AGENT_ORDER:
@@ -368,15 +395,27 @@ def main(argv: list[str] | None = None):
         return
 
     if args.statusline:
-        _print_statusline(args.db, args.range, args.agent)
+        _print_statusline(args.db, args.range, args.agent, preloaded=demo_preloaded)
         return
 
     if args.summary or args.json or args.format in ("json", "md"):
         if args.format == "md":
-            print(build_audit_markdown(args.db, args.range, args.start_date, args.end_date, args.agent), end="")
+            print(build_audit_markdown(args.db, args.range, args.start_date, args.end_date, args.agent, preloaded=demo_preloaded), end="")
             return
-        d = build_summary_payload(args.db, args.range, args.start_date, args.end_date, args.agent)
+        d = build_summary_payload(args.db, args.range, args.start_date, args.end_date, args.agent, preloaded=demo_preloaded)
         _print_summary(d, as_json=(args.json or args.format == "json"))
+        return
+
+    if demo_preloaded is not None:
+        launch_web_dashboard(
+            args.db,
+            port=args.port,
+            open_browser=not args.no_open,
+            background=False,
+            preloaded_events=demo_preloaded[0],
+            preloaded_titles=demo_preloaded[1],
+            preloaded_config=demo_preloaded[2],
+        )
         return
 
     launch_web_dashboard(args.db, port=args.port, open_browser=not args.no_open, background=False)

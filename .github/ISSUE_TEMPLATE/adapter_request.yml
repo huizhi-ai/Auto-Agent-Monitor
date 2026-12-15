@@ -1,0 +1,31 @@
+name: Request a New Agent Adapter
+description: Suggest another AI coding agent or proxy for agent-usage to support
+title: "[Adapter]: "
+labels: ["enhancement", "adapter"]
+body:
+  - type: input
+    id: agent_name
+    attributes:
+      label: AI Coding Agent / Tool Name
+      placeholder: e.g. Windsurf, Continue, Copilot CLI, Goose
+    validations:
+      required: true
+  - type: input
+    id: os_list
+    attributes:
+      label: Operating System(s)
+      placeholder: macOS / Linux / Windows
+  - type: input
+    id: log_path
+    attributes:
+      label: Local Log / Database Path
+      description: Where does this tool store session logs or token usage on disk?
+      placeholder: e.g. ~/.continue/sessions/*.json or state.vscdb
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sanitized Sample Record (No Private Code or Keys!)
+      description: Paste 1–2 sanitized JSON/SQLite/Markdown rows showing token fields & timestamps.
+      render: json

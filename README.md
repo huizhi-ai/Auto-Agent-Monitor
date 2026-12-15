@@ -34,7 +34,8 @@
 ## Why `agent-usage`?
 
 - **Pure Python Stdlib (`>= 3.9`)**: Zero pip runtime dependencies, no Node build step, no Docker, no cloud database.
-- **Auto-Detects Only What You Use**: Scans local logs across **9 coding agent sources** and displays only sources actually present on your machine (automatically collapsing `> 4` sources into a top-bar dropdown).
+- **Auto-Detects Only What You Use**: Scans local logs across **11 coding agent sources** and displays only sources actually present on your machine (automatically collapsing `> 4` sources into a top-bar dropdown).
+- **Zero-Log `--demo` Mode & Hardened Localhost**: Preview everything immediately with `agent-usage --demo`, while local HTTP endpoints reject DNS-rebinding (`Host`) and cross-origin (`Origin`) attacks with `403`.
 - **AI-Native by Design**: Ships with a zero-dependency **stdio MCP server** (`agent-usage --mcp`), ready-to-paste `--mcp-config`, [`SKILL.md`](SKILL.md), and [`llms.txt`](llms.txt) so your AI coding agent can install and analyze your spend directly.
 - **SQLite Incremental Index (`index.sqlite`)**: Avoids re-parsing multi-gigabyte JSONL histories on every launch; streams live updates via SSE (`/api/stream`).
 - **Actionable Cost Intelligence**:
@@ -60,20 +61,27 @@ Or install the skill directly into supported coding agents:
 npx skills add huizhi-ai/agent-usage
 ```
 
-### Option 2 — One-line install (Mac / Linux — only Python `>= 3.9` required)
+### Option 2 — One-line install (Mac / Linux / Windows — only Python `>= 3.9` required)
 No `uv`, `pipx`, `pip`, or PyPI access required:
+
+**macOS / Linux:**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh && ~/.local/bin/agent-usage
 ```
-Installs into `~/.local/bin/agent-usage`. Re-run to update; uninstall cleanly with:
-```bash
-curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh -s -- --uninstall
-```
 
-### Option 3 — `uvx` / `pipx` / From source
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.ps1 | iex; agent-usage
+```
+Installs into `~/.local/bin/agent-usage` (POSIX) or `%LOCALAPPDATA%\agent-usage\bin\agent-usage.cmd` (Windows). Re-run to update; pass `--uninstall` (`-Uninstall` on Windows) to remove cleanly.
+
+### Option 3 — Instant Demo / `uvx` / From source
 ```bash
-# Ephemeral run via uvx
-uvx --from git+https://github.com/huizhi-ai/agent-usage.git agent-usage
+# Try full dashboard & analytics immediately with built-in synthetic demo data (no local logs needed)
+agent-usage --demo
+
+# Ephemeral run via uvx from GitHub
+uvx --from git+https://github.com/huizhi-ai/agent-usage.git agent-usage --demo
 
 # Persistent install via pipx
 pipx install git+https://github.com/huizhi-ai/agent-usage.git
@@ -82,7 +90,7 @@ agent-usage
 # Offline / from cloned checkout
 git clone --depth 1 https://github.com/huizhi-ai/agent-usage.git
 cd agent-usage
-PYTHONPATH=src python3 -m agent_usage
+PYTHONPATH=src python3 -m agent_usage --demo
 ```
 
 ---
@@ -134,6 +142,19 @@ Export directly from the dashboard or via the `render_usage_card_svg` MCP tool i
 
 ---
 
+## How It Compares
+
+| Capability | **`agent-usage`** | Single-Agent CLI Counters | Docker / Cloud Observability Stacks |
+|---|---|---|---|
+| **Runtime & Dependencies** | Pure Python `>= 3.9` stdlib (`0` deps) | Node / Rust / Python packages | Docker, DB, OTel collector, cloud account |
+| **Multi-Agent Coverage** | **11 local sources** auto-detected & deduped | 1–2 agents at a time | Only instrumented/proxied gateways |
+| **100% Local Privacy** | Prompts & files stay on `127.0.0.1` (Host/Origin guarded) | Mostly local | Often requires proxy or cloud upload |
+| **Diagnostics & Economics** | 5h P90 pace, Plan ROI, Context Bloat, Model Savings | Raw token/cost totals only | Dashboard charts, little ROI/bloat logic |
+| **AI-Native Interface** | Built-in stdio + HTTP MCP, `SKILL.md`, `--setup mcp` | CLI flags only | REST API / manual wiring |
+| **Zero-Log Evaluation** | Built-in synthetic `agent-usage --demo` | Needs live logs | Needs traffic replay |
+
+---
+
 ## Supported Data Sources
 
 | Agent / Source | Local Store | Token Source |
@@ -146,6 +167,8 @@ Export directly from the dashboard or via the `render_usage_card_svg` MCP tool i
 | **Devin CLI / Desktop** | `~/.local/share/devin/cli/sessions.db` (deduped by message ID) | Measured |
 | **OpenClaw** | `~/.openclaw/agents/*/sessions/*.jsonl` (`$SESSIONS_DIR`) | Measured |
 | **Hermes Agent** | `~/.hermes/state.db` & `profiles/*/state.db` | Measured |
+| **Cline / Roo Code** | IDE `globalStorage` (`saoudrizwan.claude-dev` / `rooveterinaryinc.roo-cline`, `$CLINE_TASKS_DIR`) | Measured |
+| **Aider** | `.aider.chat.history.md` (`~`, `~/code`, `~/projects`, `~/src`, `$AIDER_CHAT_HISTORY_FILE`) | Reported summary |
 | **CC-Switch API Proxy** | `~/.cc-switch/cc-switch.db` (`data_source = 'proxy'`, deduped against native logs) | Measured |
 
 ---
@@ -178,6 +201,7 @@ agent-usage --mcp-config                   # Print copyable CLI commands & mcpSe
 
 ```bash
 agent-usage                    # Start Web Dashboard (http://127.0.0.1:8765) + HTTP /mcp + AI Audit modal
+agent-usage --demo             # Try dashboard, CLI, or --summary/--savings with built-in synthetic data
 agent-usage --mcp              # Run zero-dependency stdio MCP server
 agent-usage --setup mcp        # Safely wire MCP into Claude Code / Codex / Cursor / Antigravity (--uninstall supported)
 agent-usage --summary          # Terminal summary (supports --json or --format md)
@@ -212,7 +236,7 @@ Custom pricing rates map `[uncached_input, cache_read, output]` per 1M tokens in
 
 ## Adding a New Agent Adapter
 
-Drop a module under `src/agent_usage/adapters/` implementing `FileAdapter` (`discover`, `parse`, optional `load_context`), register it in `adapters/__init__.py` & `AGENT_ORDER`, and add a synthetic test fixture in `tests/`.
+Drop a module under `src/agent_usage/adapters/` implementing `FileAdapter` (`discover`, `parse`, optional `load_context`), register it in `adapters/__init__.py` & `AGENT_ORDER`, and add a synthetic test fixture in `tests/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines, [SECURITY.md](SECURITY.md) for security reporting, and [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Running Tests
 
@@ -230,7 +254,8 @@ python3 -m unittest discover -s tests -v
 
 ### 核心能力一览
 - **自动识别本机已用端**：自动发现本机真实存在的 Agent 日志与代理库，仅显示已使用的端（超过 4 个端时顶栏自动切换为下拉筛选，不换行撑爆）。
-- **9 个本地数据源全覆盖**：Claude Code、Codex CLI、Cursor / Grok Build、Antigravity、Gemini CLI、Devin CLI/桌面端、OpenClaw、Hermes Agent、CC-Switch 代理（`proxy` 记录自动与原生日志去重）。
+- **11 个本地数据源全覆盖**：Claude Code、Codex CLI、Cursor / Grok Build、Antigravity、Gemini CLI、Devin CLI/桌面端、OpenClaw、Hermes Agent、Cline / Roo Code、Aider、CC-Switch 代理（`proxy` 记录自动与原生日志去重）。
+- **免日志秒体验与本地安全加固**：支持 `agent-usage --demo` 一键预览全量功能，本地服务默认校验 `Host` / `Origin`（防止 DNS 重绑定与跨站请求）。
 - **深度成本与效率分析**：
   - **5 小时滚动窗口 & 个人 P90 预警**：实时监控突发用量水位与重置倒计时
   - **订阅套餐 ROI**：结合订阅月费自动核算等效 API 价值与回本倍数
@@ -244,17 +269,19 @@ python3 -m unittest discover -s tests -v
 ```
 或直接安装技能：`npx skills add huizhi-ai/agent-usage`
 
-### 命令行安装与卸载（无需 `uv` / `pipx` / PyPI）
+### 命令行安装与体验（无需 `uv` / `pipx` / PyPI）
 ```bash
 # Mac / Linux 一键安装并打开看板（仅需 Python >= 3.9）
 curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh && ~/.local/bin/agent-usage
 
-# 离线 / 内网环境克隆安装
-git clone --depth 1 https://github.com/huizhi-ai/agent-usage.git && cd agent-usage && sh install.sh --local && ~/.local/bin/agent-usage
-
-# 卸载
-curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh -s -- --uninstall
+# 没有本地日志也能立即体验演示数据：
+agent-usage --demo
 ```
+Windows (PowerShell)：
+```powershell
+irm https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.ps1 | iex; agent-usage
+```
+卸载：`curl -fsSL https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.sh | sh -s -- --uninstall`（Windows 加 `-Uninstall`）。
 
 ### 常用 CLI 与 MCP 能力
 

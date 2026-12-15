@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-usage"
-version = "0.6.0"
+version = "0.7.0"
 description = "Zero-dependency local-first web dashboard, CLI, and MCP server for tracking token usage, ROI, and costs across AI coding agents"
 readme = "README.md"
 license = { text = "MIT" }
@@ -38,4 +38,4 @@ agent-usage = "agent_usage.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agent_usage = ["pricing.json", "static/*.html"]
+agent_usage = ["pricing.json", "static/*"]

@@ -178,6 +178,8 @@ class TestMcpServerAndAiNativeCli(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             env = dict(os.environ)
             env["HOME"] = td
+            env["USERPROFILE"] = td
+            env["PYTHONIOENCODING"] = "utf-8"
             env["XDG_CACHE_HOME"] = f"{td}/.cache"
             env["XDG_CONFIG_HOME"] = f"{td}/.config"
             env["XDG_DATA_HOME"] = f"{td}/.local/share"

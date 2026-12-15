@@ -1,3 +1,3 @@
 """Local-first unified token usage tracker and dashboard for AI coding agents."""
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"

@@ -21,14 +21,38 @@ from .mcp import PROMPTS, RESOURCES, TOOL_DEFINITIONS, handle_jsonrpc_message
 from .store import read_cached_index, sync_all_events
 
 
-def _load_static_html() -> bytes:
+def _load_static_asset(filename: str) -> bytes | None:
     try:
-        return resources.files("agent_usage").joinpath("static/index.html").read_bytes()
+        return resources.files("agent_usage").joinpath(f"static/{filename}").read_bytes()
     except Exception:
-        fallback = Path(__file__).with_name("static") / "index.html"
+        fallback = Path(__file__).with_name("static") / filename
         if fallback.exists():
             return fallback.read_bytes()
-    return b"<h1>Missing agent_usage/static/index.html</h1>"
+    return None
+
+
+def _is_loopback_hostname(raw_host: str | None) -> bool:
+    if not raw_host:
+        return True
+    h = raw_host.strip().lower()
+    if h.startswith("["):
+        end = h.find("]")
+        h = h[1:end] if end != -1 else h
+    elif ":" in h and h.count(":") == 1:
+        h = h.split(":", 1)[0]
+    return h in ("127.0.0.1", "localhost", "::1")
+
+
+def _is_loopback_origin(origin: str | None) -> bool:
+    if not origin:
+        return True
+    try:
+        parsed = urlparse(origin.strip())
+    except Exception:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    return parsed.hostname.lower() in ("127.0.0.1", "localhost", "::1")
 
 
 def create_server(
@@ -40,15 +64,17 @@ def create_server(
     preloaded_titles: dict[str, str] | None = None,
     config_file: Path | None = None,
     index_db: Path | None = None,
+    preloaded_config: dict | None = None,
 ):
     """Build configured FastServer instance and stop_evt (useful for runtime and tests)."""
     rev_cond = threading.Condition()
+    in_memory_only = preloaded_config is not None
     state = {
         "events": list(preloaded_events or []),
         "ts_index": [e[0] for e in (preloaded_events or [])],
         "titles": dict(preloaded_titles or {}),
         "detected": compute_detected_agents(preloaded_events or []) if preloaded_events is not None else [],
-        "config": load_config(config_file),
+        "config": dict(preloaded_config) if preloaded_config is not None else load_config(config_file),
         "resp_cache": {},
         "events_cache": {},
         "revision": 1,
@@ -103,9 +129,19 @@ def create_server(
 
         threading.Thread(target=_periodic_watcher, daemon=True).start()
 
-    html_bytes = _load_static_html()
+    html_bytes = _load_static_asset("index.html") or b"<h1>Missing agent_usage/static/index.html</h1>"
+    css_bytes = _load_static_asset("styles.css") or b""
+    js_bytes = _load_static_asset("app.js") or b""
 
     class Handler(http.server.BaseHTTPRequestHandler):
+        def _reject_unless_local(self, check_origin: bool = False) -> bool:
+            if not _is_loopback_hostname(self.headers.get("Host")):
+                self._send_json({"error": "Forbidden Host header"}, status=403)
+                return True
+            if check_origin and not _is_loopback_origin(self.headers.get("Origin")):
+                self._send_json({"error": "Forbidden Origin header"}, status=403)
+                return True
+            return False
         def _send_bytes(self, body: bytes, content_type: str, extra_headers: dict[str, str] | None = None, status: int = 200):
             ae = (self.headers.get("Accept-Encoding") or "").lower()
             use_gzip = "gzip" in ae and len(body) >= 512
@@ -210,6 +246,8 @@ def create_server(
             return d, sav, cfg
 
         def do_POST(self):
+            if self._reject_unless_local(check_origin=True):
+                return
             parsed = urlparse(self.path)
             if parsed.path == "/mcp":
                 try:
@@ -265,7 +303,32 @@ def create_server(
             except Exception:
                 self.send_error(400)
                 return
-            new_cfg = save_config(patch, config_file)
+            if in_memory_only:
+                cur = dict(state["config"])
+                if "monthly_budget_usd" in patch:
+                    try:
+                        cur["monthly_budget_usd"] = max(0.0, round(float(patch["monthly_budget_usd"]), 2))
+                    except (TypeError, ValueError):
+                        pass
+                if "merge_worktrees" in patch:
+                    cur["merge_worktrees"] = bool(patch["merge_worktrees"])
+                if isinstance(patch.get("display_name"), str):
+                    cur["display_name"] = patch["display_name"].strip()[:64]
+                if isinstance(patch.get("subscriptions"), dict):
+                    subs = dict(cur.get("subscriptions") or {})
+                    for k, v in patch["subscriptions"].items():
+                        try:
+                            fv = round(float(v), 2)
+                            if fv > 0:
+                                subs[str(k).strip().lower()] = fv
+                            else:
+                                subs.pop(str(k).strip().lower(), None)
+                        except (TypeError, ValueError):
+                            pass
+                    cur["subscriptions"] = subs
+                new_cfg = cur
+            else:
+                new_cfg = save_config(patch, config_file)
             with state["lock"]:
                 state["config"] = new_cfg
                 state["resp_cache"].clear()
@@ -274,10 +337,16 @@ def create_server(
             self._send_json(new_cfg)
 
         def do_GET(self):
+            if self._reject_unless_local(check_origin=False):
+                return
             parsed = urlparse(self.path)
             qs = parse_qs(parsed.query)
 
-            if parsed.path == "/api/config":
+            if parsed.path == "/static/styles.css":
+                self._send_bytes(css_bytes, "text/css; charset=utf-8", {"Cache-Control": "no-store"})
+            elif parsed.path == "/static/app.js":
+                self._send_bytes(js_bytes, "application/javascript; charset=utf-8", {"Cache-Control": "no-store"})
+            elif parsed.path == "/api/config":
                 with state["lock"]:
                     cfg = state["config"]
                 self._send_json(cfg)
@@ -400,9 +469,24 @@ def create_server(
     return server, stop_evt
 
 
-def launch_web_dashboard(devin_db: Path, port: int = 8765, open_browser: bool = True, background: bool = False):
+def launch_web_dashboard(
+    devin_db: Path,
+    port: int = 8765,
+    open_browser: bool = True,
+    background: bool = False,
+    preloaded_events: list[tuple] | None = None,
+    preloaded_titles: dict[str, str] | None = None,
+    preloaded_config: dict | None = None,
+):
     try:
-        server, stop_evt = create_server(devin_db, port=port)
+        server, stop_evt = create_server(
+            devin_db,
+            port=port,
+            enable_sync=(preloaded_events is None),
+            preloaded_events=preloaded_events,
+            preloaded_titles=preloaded_titles,
+            preloaded_config=preloaded_config,
+        )
     except OSError:
         if open_browser:
             webbrowser.open(f"http://127.0.0.1:{port}")
