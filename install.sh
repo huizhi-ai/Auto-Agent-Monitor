@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
 set -eu
 
-REPO_URL="${AGENT_USAGE_REPO:-https://github.com/jinjunlee/agent-usage.git}"
-TARBALL_BASE="${AGENT_USAGE_TARBALL_BASE:-https://github.com/jinjunlee/agent-usage/archive/refs/heads}"
+REPO_URL="${AGENT_USAGE_REPO:-https://github.com/jinjunlee/convergentai-agent-usage.git}"
+TARBALL_BASE="${AGENT_USAGE_TARBALL_BASE:-https://github.com/jinjunlee/convergentai-agent-usage/archive/refs/heads}"
 REF="${AGENT_USAGE_REF:-main}"
-INSTALL_DIR="${AGENT_USAGE_HOME:-$HOME/.local/share/agent-usage}"
+INSTALL_DIR="${AGENT_USAGE_HOME:-$HOME/.local/share/convergentai-agent-usage}"
 BIN_DIR="${AGENT_USAGE_BIN_DIR:-$HOME/.local/bin}"
 CUSTOM_BIN_DIR=0
 if [ -n "${AGENT_USAGE_BIN_DIR:-}" ]; then
@@ -15,14 +15,14 @@ LOCAL_ONLY=0
 
 usage() {
   cat <<'EOF'
-agent-usage installer (Mac / Linux, requires Python >= 3.9)
+convergentai-agent-usage installer (Mac / Linux, requires Python >= 3.9)
 
 Usage:
   install.sh [options]
 
 Options:
-  --install-dir DIR   Where source files are stored (default: ~/.local/share/agent-usage)
-  --bin-dir DIR       Where executable launcher is placed (default: ~/.local/bin)
+  --install-dir DIR   Where source files are stored (default: ~/.local/share/convergentai-agent-usage)
+  --bin-dir DIR       Where executable launchers are placed (default: ~/.local/bin)
   --local             Install from the current checkout without network access
   --uninstall         Remove installed binary and source directory
   -h, --help          Show this help
@@ -71,13 +71,21 @@ esac
 
 if [ "$UNINSTALL" -eq 1 ]; then
   for link_dir in /opt/homebrew/bin /usr/local/bin; do
-    if [ -L "$link_dir/agent-usage" ]; then
-      target="$(readlink "$link_dir/agent-usage" 2>/dev/null || true)"
-      if [ "$target" = "$BIN_DIR/agent-usage" ]; then
-        rm -f "$link_dir/agent-usage"
+    for cmd_name in agent-usage convergentai-agent-usage; do
+      if [ -L "$link_dir/$cmd_name" ]; then
+        target="$(readlink "$link_dir/$cmd_name" 2>/dev/null || true)"
+        if [ "$target" = "$BIN_DIR/agent-usage" ]; then
+          rm -f "$link_dir/$cmd_name"
+        fi
       fi
-    fi
+    done
   done
+  if [ -L "$BIN_DIR/convergentai-agent-usage" ]; then
+    alias_target="$(readlink "$BIN_DIR/convergentai-agent-usage" 2>/dev/null || true)"
+    if [ "$alias_target" = "$BIN_DIR/agent-usage" ] || [ "$alias_target" = "agent-usage" ]; then
+      rm -f "$BIN_DIR/convergentai-agent-usage"
+    fi
+  fi
   rm -f "$BIN_DIR/agent-usage"
   rm -rf "$INSTALL_DIR"
   echo "Removed $BIN_DIR/agent-usage and $INSTALL_DIR"
@@ -212,6 +220,11 @@ launcher.write_text(content, encoding="utf-8")
 os.chmod(launcher, 0o755)
 PY
 
+ALIAS_LAUNCHER="$BIN_DIR/convergentai-agent-usage"
+if [ ! -e "$ALIAS_LAUNCHER" ] || [ -L "$ALIAS_LAUNCHER" ]; then
+  ln -sf "$LAUNCHER" "$ALIAS_LAUNCHER"
+fi
+
 VERSION="$("$LAUNCHER" --version 2>/dev/null || echo "agent-usage")"
 echo "Installed $VERSION -> $LAUNCHER"
 
@@ -232,6 +245,9 @@ case ":$PATH:" in
               fi
               if { [ ! -e "$cand/agent-usage" ] && [ ! -L "$cand/agent-usage" ]; } || [ "$existing_target" = "$LAUNCHER" ]; then
                 ln -sf "$LAUNCHER" "$cand/agent-usage"
+                if { [ ! -e "$cand/convergentai-agent-usage" ] && [ ! -L "$cand/convergentai-agent-usage" ]; } || [ "$(readlink "$cand/convergentai-agent-usage" 2>/dev/null || true)" = "$LAUNCHER" ]; then
+                  ln -sf "$LAUNCHER" "$cand/convergentai-agent-usage"
+                fi
                 LINKED_BIN="$cand/agent-usage"
                 echo "Linked $LINKED_BIN -> $LAUNCHER"
                 echo "Run: agent-usage"

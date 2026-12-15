@@ -1,11 +1,11 @@
 ---
-name: agent-usage
-description: Local-first token usage, cost, 5-hour quota pace, subscription ROI, and context bloat tracker across 9 AI coding agents (Claude Code, Codex CLI, Cursor, Antigravity, Gemini CLI, Devin, OpenClaw, Hermes Agent, CC-Switch). Use when the user asks to install agent-usage, connect its MCP server, check how many tokens or dollars they spent, diagnose expensive or bloated sessions, configure monthly budgets/subscriptions, or generate a shareable SVG usage card.
+name: convergentai-agent-usage
+description: Local-first token usage, cost, 5-hour quota pace, subscription ROI, and context bloat tracker across 9 AI coding agents (Claude Code, Codex CLI, Cursor, Antigravity, Gemini CLI, Devin, OpenClaw, Hermes Agent, CC-Switch). Use when the user asks to install convergentai-agent-usage (agent-usage), connect its MCP server, check how many tokens or dollars they spent, diagnose expensive or bloated sessions, configure monthly budgets/subscriptions, or generate a shareable SVG usage card.
 ---
 
-# agent-usage
+# convergentai-agent-usage
 
-Zero-dependency Python (`>= 3.9`) local telemetry tracker, web dashboard, CLI, and stdio MCP server for AI coding agents. All usage files remain on the local machine.
+Zero-dependency Python (`>= 3.9`) local telemetry tracker, web dashboard, CLI (`agent-usage` / `convergentai-agent-usage`), and stdio MCP server for AI coding agents. All usage files remain on the local machine.
 
 ## 1. Verify or Install
 
@@ -18,7 +18,7 @@ agent-usage --version 2>/dev/null || ~/.local/bin/agent-usage --version 2>/dev/n
 If missing, install cleanly without `uv`, `pipx`, or PyPI:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/install.sh | sh
 ```
 
 Or if the repository is already cloned locally:

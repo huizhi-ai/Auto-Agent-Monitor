@@ -1,18 +1,19 @@
-# agent-usage
+# convergentai-agent-usage
 
 > Zero-dependency, local-first web dashboard, CLI, and stdio MCP server for monitoring AI coding agent token usage, cache efficiency, 5-hour quota pace, subscription ROI, and estimated costs across 9 local agent sources.
 
 - Language/Runtime: Pure Python `>= 3.9` standard library (`dependencies = []`)
-- Repository: https://github.com/jinjunlee/agent-usage
-- Agent Skill Instructions: https://raw.githubusercontent.com/jinjunlee/agent-usage/main/SKILL.md
-- Zero-Prerequisite Installer (Mac/Linux): https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh
+- CLI Commands: `agent-usage` (and alias `convergentai-agent-usage`)
+- Repository: https://github.com/jinjunlee/convergentai-agent-usage
+- Agent Skill Instructions: https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/SKILL.md
+- Zero-Prerequisite Installer (Mac/Linux): https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/install.sh
 
 ## Quick Commands for AI Agents
 
 - Install (no `uv`, `pipx`, or PyPI required):
-  `curl -fsSL https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh | sh`
+  `curl -fsSL https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/install.sh | sh`
 - Install Skill directly (Claude Code / Codex / Cursor / Antigravity):
-  `npx skills add jinjunlee/agent-usage`
+  `npx skills add jinjunlee/convergentai-agent-usage`
 - Inspect MCP setup snippets:
   `agent-usage --mcp-config --json`
 - Run stdio MCP Server (newline & Content-Length JSON-RPC 2.0):
@@ -24,9 +25,9 @@
 
 ## Core Modules & Docs
 
-- [SKILL.md](https://raw.githubusercontent.com/jinjunlee/agent-usage/main/SKILL.md): Operational playbook for coding agents installing and querying `agent-usage`.
-- [README.md](https://raw.githubusercontent.com/jinjunlee/agent-usage/main/README.md): Bilingual overview, supported sources, CLI reference, and configuration schema.
-- [install.sh](https://raw.githubusercontent.com/jinjunlee/agent-usage/main/install.sh): POSIX shell installer (`git` clone or `tar.gz` fallback, writes `~/.local/bin/agent-usage`).
-- [src/agent_usage/mcp.py](https://raw.githubusercontent.com/jinjunlee/agent-usage/main/src/agent_usage/mcp.py): Zero-dependency stdio MCP server exposing 5 tools (`get_usage_summary`, `diagnose_costs`, `query_usage_turns`, `manage_usage_config`, `render_usage_card_svg`) and 3 resources (`usage://summary/month`, `usage://diagnostics`, `usage://config`).
-- [src/agent_usage/cli.py](https://raw.githubusercontent.com/jinjunlee/agent-usage/main/src/agent_usage/cli.py): CLI entry point (`--mcp`, `--mcp-config`, `--summary --json`, `--diag --json`, `--statusline`, `--update-pricing`, `--daemon`).
-- [src/agent_usage/aggregator.py](https://raw.githubusercontent.com/jinjunlee/agent-usage/main/src/agent_usage/aggregator.py): Event aggregation, P90 5-hour rolling window, subscription ROI, worktree collapsing, and context bloat heuristics.
+- [SKILL.md](https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/SKILL.md): Operational playbook for coding agents installing and querying `convergentai-agent-usage`.
+- [README.md](https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/README.md): Bilingual overview, supported sources, CLI reference, and configuration schema.
+- [install.sh](https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/install.sh): POSIX shell installer (`git` clone or `tar.gz` fallback, writes `~/.local/bin/agent-usage` and `~/.local/bin/convergentai-agent-usage`).
+- [src/agent_usage/mcp.py](https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/src/agent_usage/mcp.py): Zero-dependency stdio MCP server exposing 5 tools (`get_usage_summary`, `diagnose_costs`, `query_usage_turns`, `manage_usage_config`, `render_usage_card_svg`) and 3 resources (`usage://summary/month`, `usage://diagnostics`, `usage://config`).
+- [src/agent_usage/cli.py](https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/src/agent_usage/cli.py): CLI entry point (`--mcp`, `--mcp-config`, `--summary --json`, `--diag --json`, `--statusline`, `--update-pricing`, `--daemon`).
+- [src/agent_usage/aggregator.py](https://raw.githubusercontent.com/jinjunlee/convergentai-agent-usage/main/src/agent_usage/aggregator.py): Event aggregation, P90 5-hour rolling window, subscription ROI, worktree collapsing, and context bloat heuristics.
