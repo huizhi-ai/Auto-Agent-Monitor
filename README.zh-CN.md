@@ -27,6 +27,7 @@
 
 </div>
 
+
 ---
 
 ## 核心特性
@@ -195,6 +196,8 @@ agent-usage --mcp-config               # 打印可执行命令与 mcpServers JSO
 | `render_usage_card_svg` | 直接生成 840×400 浅/深色、中/英文 SVG 战报卡片 |
 | Prompts：`weekly-cost-review` · `bloat-audit` · `plan-roi-audit` | 开箱即用的周期复盘、膨胀体检与 ROI 评估斜杠模板 |
 | Resources：`usage://summary/month` · `usage://diagnostics` · `usage://config` | 只读 MCP Resources（本月汇总 / 诊断报告 / 本机配置） |
+
+
 
 ---
 
