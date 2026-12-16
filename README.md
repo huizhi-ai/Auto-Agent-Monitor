@@ -310,6 +310,10 @@ irm https://raw.githubusercontent.com/huizhi-ai/agent-usage/main/install.ps1 | i
 
 **Lightweight, local-first developer tools & AI-native instrumentation built in pure standard libraries.**
 
+
+
+
+
 我们是来自中国的AI应用小团队——专注让AI在真实场景中发挥作用，普惠每一个人。开源项目，欢迎交个朋友。
 
 基于纯标准库构建的轻量级、本地优先的开发者工具与AI原生仪表盘。
